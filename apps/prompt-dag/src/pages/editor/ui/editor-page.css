@@ -12,18 +12,8 @@ button, input, select, textarea { font-family: inherit; }
 select:disabled { opacity: .45; cursor: default; }
 .editor { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; font-size: 13px; }
 
-.editor-chrome, .editor-identity, .editor-actions { display: flex; align-items: center; gap: 8px; }
-.editor-chrome {
-  flex: none;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  min-height: 52px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--sidebar);
-}
+.editor-identity { display: flex; align-items: center; gap: 8px; }
 .editor-identity span { margin-left: 6px; color: var(--muted-foreground); }
-.editor-actions { flex-wrap: wrap; gap: 6px; }
 .editor select, .editor-menu button {
   display: inline-flex;
   align-items: center;

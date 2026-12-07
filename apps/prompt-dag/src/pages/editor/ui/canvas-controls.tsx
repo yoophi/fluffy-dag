@@ -2,7 +2,7 @@ import { Panel, useStore, useStoreApi, useReactFlow, type XYPosition } from "@xy
 import { Focus, Lock, Maximize, Minus, Plus, ScanSearch, Unlock } from "lucide-react";
 import { useEffect, useState, type PointerEvent } from "react";
 
-import { Button } from "@yoophi/ui/components/button";
+import { IconButton } from "@yoophi/app-kit-react";
 
 function localPoint(event: PointerEvent<HTMLDivElement>) {
   const box = event.currentTarget.getBoundingClientRect();
@@ -57,22 +57,22 @@ export function CanvasControls({ locked, fitting, onManualZoom, onToggleFit }: {
   }
   return <>
     <Panel position="bottom-right" className="editor-zoom" role="group" aria-label="캔버스 배율">
-      <Button type="button" variant="ghost" size="icon" className="react-flow__controls-zoomout" aria-label="축소" title="축소 (-)"
-        disabled={atMin} onClick={() => { onManualZoom(); void zoomOut(); }}><Minus size={16} /></Button>
+      <IconButton type="button" className="react-flow__controls-zoomout" aria-label="축소" title="축소 (-)"
+        disabled={atMin} onClick={() => { onManualZoom(); void zoomOut(); }}><Minus size={16} /></IconButton>
       <output aria-label="현재 배율">{percent}%</output>
-      <Button type="button" variant="ghost" size="icon" className="react-flow__controls-zoomin" aria-label="확대" title="확대 (+)"
-        disabled={atMax} onClick={() => { onManualZoom(); void zoomIn(); }}><Plus size={16} /></Button>
-      <Button type="button" variant="ghost" size="icon" className="react-flow__controls-fitview" aria-label="전체 맞춤" title="전체 맞춤 (F)"
-        onClick={() => void fitView()}><Maximize size={16} /></Button>
-      <Button type="button" variant="ghost" size="icon" aria-label="화면 맞춤 유지" title="화면 맞춤 유지" aria-pressed={fitting}
-        onClick={onToggleFit}><Focus size={16} /></Button>
-      <Button type="button" variant="ghost" size="icon" title="영역 확대 (Esc로 취소)" aria-label="영역 확대" aria-pressed={active}
-        onClick={() => active ? cancel() : setActive(true)}><ScanSearch size={16} /></Button>
-      {!locked && <Button type="button" variant="ghost" size="icon" className="react-flow__controls-interactive"
+      <IconButton type="button" className="react-flow__controls-zoomin" aria-label="확대" title="확대 (+)"
+        disabled={atMax} onClick={() => { onManualZoom(); void zoomIn(); }}><Plus size={16} /></IconButton>
+      <IconButton type="button" className="react-flow__controls-fitview" aria-label="전체 맞춤" title="전체 맞춤 (F)"
+        onClick={() => void fitView()}><Maximize size={16} /></IconButton>
+      <IconButton type="button" aria-label="화면 맞춤 유지" title="화면 맞춤 유지" aria-pressed={fitting}
+        onClick={onToggleFit}><Focus size={16} /></IconButton>
+      <IconButton type="button" title="영역 확대 (Esc로 취소)" aria-label="영역 확대" aria-pressed={active}
+        onClick={() => active ? cancel() : setActive(true)}><ScanSearch size={16} /></IconButton>
+      {!locked && <IconButton type="button" className="react-flow__controls-interactive"
         aria-label="조작 잠금" title="조작 잠금·해제 (L)" aria-pressed={!interactive}
         onClick={() => store.setState({ nodesDraggable: !interactive, nodesConnectable: !interactive, elementsSelectable: !interactive })}>
         {interactive ? <Unlock size={16} /> : <Lock size={16} />}
-      </Button>}
+      </IconButton>}
     </Panel>
     {active && <div className="editor-region-zoom"
       onPointerDown={event => {
