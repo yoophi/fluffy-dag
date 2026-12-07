@@ -1,3 +1,4 @@
+import { DocumentBar, Toolbar, IconButton, InspectorSection } from "@yoophi/app-kit-react";
 import { Button } from "@yoophi/ui/components/button";
 import { Input } from "@yoophi/ui/components/input";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/ui/components/resizable";
@@ -217,7 +218,7 @@ export function EditorPage() {
 
   return (
     <main className="editor" onPointerDownCapture={e => leaveGroupOutside(e.target)} onFocusCapture={e => leaveGroupOutside(e.target)}>
-      <header className="editor-chrome">
+      <DocumentBar className="editor-chrome">
         <div className="editor-identity">
           <Workflow size={19} />
           <Input
@@ -239,7 +240,7 @@ export function EditorPage() {
           {isTauri() && <strong>{getCurrentWindow().label}</strong>}
           <span role="status">{editor.pending ? "파일 선택 대기 중…" : editor.dirty ? "저장하지 않은 변경 있음" : fileName ?? "새 문서"}</span>
         </div>
-        <div className="editor-actions" role="group" aria-label="문서 작업">
+        <Toolbar className="editor-actions" aria-label="문서 작업">
           <select
             aria-label="템플릿에서 새로 만들기"
             value=""
@@ -252,8 +253,8 @@ export function EditorPage() {
           <Button variant="outline" type="button" disabled={editor.pending || editor.locked} onClick={editor.open}><FolderOpen size={16} /> 열기</Button>
           <Button type="button" disabled={editor.pending} onClick={editor.save}><Save size={16} /> 저장</Button>
           <span className="editor-divider" />
-          <Button variant="ghost" size="icon" type="button" disabled={!editor.canUndo} aria-label="실행 취소" title="실행 취소 (Cmd+Z)" onClick={editor.undo}><Undo2 size={16} /></Button>
-          <Button variant="ghost" size="icon" type="button" disabled={!editor.canRedo} aria-label="다시 실행" title="다시 실행 (Shift+Cmd+Z)" onClick={editor.redo}><Redo2 size={16} /></Button>
+          <IconButton type="button" disabled={!editor.canUndo} aria-label="실행 취소" title="실행 취소 (Cmd+Z)" onClick={editor.undo}><Undo2 size={16} /></IconButton>
+          <IconButton type="button" disabled={!editor.canRedo} aria-label="다시 실행" title="다시 실행 (Shift+Cmd+Z)" onClick={editor.redo}><Redo2 size={16} /></IconButton>
           <span className="editor-divider" />
           <Button variant="outline" type="button" disabled={!editor.canAddNode} onClick={() => editor.addNode()}><Plus size={16} /> 작업 추가</Button>
           <Button variant="outline" type="button" disabled={!editor.canAddNode} onClick={() => editor.addNode("condition")}><GitFork size={16} /> 조건 추가</Button>
@@ -262,19 +263,19 @@ export function EditorPage() {
           <Button variant="outline" type="button" disabled={!editor.canAddNode} onClick={() => editor.addNode("text")} title="제목·본문·주의사항 같은 화면 표시용 텍스트"><Type size={16} /> 텍스트 추가</Button>
           <Button variant="outline" type="button" disabled={!editor.canAddNode} onClick={() => editor.addNode("loop")} title="항목마다 안쪽 작업을 반복하는 묶음"><Repeat size={16} /> 반복 추가</Button>
           <Button variant="outline" type="button" disabled={editor.locked} onClick={editor.removeSelected} title="선택 항목 삭제 (Delete)"><Trash2 size={16} /> 삭제</Button>
-        </div>
-      </header>
+        </Toolbar>
+      </DocumentBar>
       {editor.error && (
         <div className="editor-error" role="alert">
           <span>{editor.error}</span>
-          <Button variant="ghost" size="icon" type="button" aria-label="오류 닫기" onClick={editor.clearError}><X size={16} /></Button>
+          <IconButton type="button" aria-label="오류 닫기" onClick={editor.clearError}><X size={16} /></IconButton>
         </div>
       )}
       {editor.notice && (
         <div className="editor-error editor-notice" role="status">
           <span>{editor.notice}</span>
           <Button variant="outline" type="button" disabled={editor.locked} onClick={() => { editor.undo(); editor.clearNotice(); }}><Undo2 size={15} /> 되돌리기</Button>
-          <Button variant="ghost" size="icon" type="button" aria-label="알림 닫기" onClick={editor.clearNotice}><X size={16} /></Button>
+          <IconButton type="button" aria-label="알림 닫기" onClick={editor.clearNotice}><X size={16} /></IconButton>
         </div>
       )}
       <ResizablePanelGroup className="editor-workspace">
@@ -486,7 +487,7 @@ export function EditorPage() {
             <Button variant="ghost" type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}>실행 프롬프트</Button>
           </div>
           {tab === "inspector" && (
-          <section role="tabpanel" aria-label="선택한 작업">
+          <InspectorSection role="tabpanel" aria-label="선택한 작업">
             <h2>{{ block: "선택한 배경", subdag: "선택한 서브 DAG", condition: "선택한 조건", context: "선택한 컨텍스트", note: "선택한 노트", text: "선택한 텍스트" }[editor.selected?.type ?? ""] ?? "선택한 작업"}</h2>
             {failure && <p className="run-failure-reason" role="status"><strong>실패 사유</strong>{failure}</p>}
             {branch && <p role="status">선택한 분기 · {branchLabels[branch.branch]}{branch.iteration != null && ` · ${branch.iteration}회차`}</p>}
@@ -638,7 +639,7 @@ export function EditorPage() {
                 </label>
               </>
             ) : <p>{editor.locked ? "실행 정보를 보려면 작업을 선택하세요." : "캔버스에서 작업을 선택하면 제목과 프롬프트를 고칠 수 있습니다."}</p>}
-          </section>
+          </InspectorSection>
           )}
           {tab === "prompt" && (
           <section className="editor-output" role="tabpanel" aria-label="실행 프롬프트">
