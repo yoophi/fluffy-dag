@@ -106,7 +106,7 @@ fn tools() -> Value {
                     },
                     "blocks": {
                         "type": "array",
-                        "description": "Background rectangles. Keep them as read; size one to cover the nodes it groups with about 24 of padding.",
+                        "description": "Background rectangles. Supply members for logical groups. A new block with omitted members groups the nodes whose top-left corners it contains. Use [] for decoration. Keep existing membership as read; size one to cover the nodes it groups with about 24 of padding.",
                         "items": {
                             "type": "object",
                             "required": ["id", "color", "x", "y", "width", "height"],
@@ -118,6 +118,7 @@ fn tools() -> Value {
                                 "y": { "type": "number" },
                                 "width": { "type": "number" },
                                 "height": { "type": "number" },
+                                "members": { "type": "array", "items": {"type":"string"}, "uniqueItems":true, "description":"IDs of nodes grouped with this background. Set this for every logical group. An empty array creates a plain background." },
                                 "locked": { "type": "boolean", "description": "True when the user locked the block so the nodes on it move with it. Keep it as read." }
                             }
                         }
@@ -436,13 +437,16 @@ fn document_call(
         "set_dag" => {
             let document: DocumentData =
                 serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
-            let document = Dag::from(document);
+            let mut document = Dag::from(document);
             let summary = format!(
                 "ok: the editor now shows {} nodes and {} edges",
                 document.nodes.len(),
                 document.edges.len()
             );
-            live.edit_at(version, false, |_| Ok(document))?;
+            live.edit_at(version, false, |previous| {
+                group_new_backgrounds(&mut document, Some(previous))?;
+                Ok(document)
+            })?;
             Ok(summary)
         }
         "get_instructions" => Ok(guide().to_owned()),
@@ -602,6 +606,54 @@ fn document_call(
         }),
         name => Err(format!("unknown tool: {name}")),
     }
+}
+
+/// Legacy backgrounds retain their behavior on a read/write round trip. For a new
+/// background, coordinates are a shorthand for membership when the layout is unambiguous.
+fn group_new_backgrounds(dag: &mut Dag, previous: Option<&Dag>) -> Result<(), String> {
+    let claimed: std::collections::HashSet<_> = dag
+        .blocks
+        .iter()
+        .filter_map(|block| block.members.as_ref())
+        .flatten()
+        .cloned()
+        .collect();
+    let mut inferred = std::collections::HashSet::new();
+    for block in &mut dag.blocks {
+        if block.members.is_some()
+            || previous.is_some_and(|old| old.blocks.iter().any(|b| b.id == block.id))
+        {
+            continue;
+        }
+        let mut members = Vec::new();
+        for node in &dag.nodes {
+            if !claimed.contains(&node.id)
+                && node.x >= block.x
+                && node.x <= block.x + block.width
+                && node.y >= block.y
+                && node.y <= block.y + block.height
+            {
+                if !inferred.insert(node.id.clone()) {
+                    return Err(
+                        "Overlapping backgrounds must specify their members explicitly.".into(),
+                    );
+                }
+                members.push(node.id.clone());
+            }
+        }
+        if !members.is_empty() {
+            block.members = Some(members);
+        }
+    }
+    for node in &mut dag.nodes {
+        if let Some(inner) = &mut node.dag {
+            let old = previous
+                .and_then(|dag| dag.nodes.iter().find(|n| n.id == node.id))
+                .and_then(|n| n.dag.as_ref());
+            group_new_backgrounds(inner, old)?;
+        }
+    }
+    Ok(())
 }
 
 /// A partial edit: the current DAG as JSON, changed in place, then parsed and validated like a whole one.
@@ -1254,6 +1306,49 @@ mod tests {
             read(&live)["dag"]["edges"][1],
             json!({"source":"b","target":"a","branch":"else","back":true,"maxLoops":3,"targetSide":"right"})
         );
+    }
+
+    #[test]
+    fn logical_groups_round_trip_and_track_partial_removal() {
+        let server = server();
+        let nodes = json!([
+            {"id":"a","title":"A","x":0,"y":0}, {"id":"b","title":"B","x":500,"y":0},
+            {"id":"c","title":"C","x":600,"y":0}
+        ]);
+        let block = |id, x| json!({"id":id,"x":x,"y":0,"width":200,"height":160,"color":"#778899"});
+        let mut explicit = block("selected", 500);
+        explicit["members"] = json!(["b"]);
+        let plan = json!({"nodes":nodes,"edges":[],"blocks":[block("inferred", 0), explicit]});
+        assert_eq!(tool(&server, "set_dag", plan.clone())["isError"], false);
+        let read = || {
+            serde_json::from_str::<Value>(
+                tool(&server, "get_dag", json!({}))["content"][0]["text"]
+                    .as_str()
+                    .unwrap(),
+            )
+            .unwrap()["dag"]
+                .clone()
+        };
+        let saved = read();
+        assert_eq!(saved["blocks"][0]["members"], json!(["a"]));
+        assert_eq!(saved["blocks"][1]["members"], json!(["b"]));
+        assert_eq!(
+            tool(
+                &server,
+                "set_dag",
+                json!({"nodes":saved["nodes"], "edges":saved["edges"], "blocks":saved["blocks"]})
+            )["isError"],
+            false
+        );
+        let mut invalid = plan;
+        invalid["blocks"][1]["members"] = json!(["missing"]);
+        assert_eq!(tool(&server, "set_dag", invalid)["isError"], true);
+        assert_eq!(read(), saved);
+        assert_eq!(
+            tool(&server, "remove", json!({"node":"b"}))["isError"],
+            false
+        );
+        assert_eq!(read()["blocks"][1]["members"], json!([]));
     }
 
     #[test]
