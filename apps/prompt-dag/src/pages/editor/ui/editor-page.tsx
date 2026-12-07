@@ -16,6 +16,13 @@ import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode,
 import { useEditor } from "../../../features/edit-dag";
 import "./editor-page.css";
 
+const controlKeys: Record<string, string> = { "+": "zoomin", "=": "zoomin", "-": "zoomout", f: "fitview", l: "interactive" };
+const controlLabels = {
+  "controls.zoomIn.ariaLabel": "확대 (+)",
+  "controls.zoomOut.ariaLabel": "축소 (-)",
+  "controls.fitView.ariaLabel": "전체 맞춤 (F)",
+  "controls.interactive.ariaLabel": "조작 잠금·해제 (L)",
+};
 const edgeOptions = { markerEnd: { type: MarkerType.ArrowClosed } };
 const deleteKeys = ["Backspace", "Delete"];
 // dragging on empty canvas draws a selection box, so panning moves to the middle button, scrolling, or Space + drag
@@ -123,6 +130,17 @@ export function EditorPage() {
     if (event.key === "Escape") {
       setMenu(null);
       editor.selectAll(false);
+    }
+    if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.defaultPrevented &&
+        !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu]"))) {
+      const control = controlKeys[event.key.toLowerCase()];
+      if (control) {
+        const button = canvas.current?.querySelector<HTMLButtonElement>(`.react-flow__controls-${control}`);
+        if (button && !button.disabled) {
+          event.preventDefault();
+          if (control !== "interactive" || !event.repeat) button.click();
+        }
+      }
     }
     if (!(event.metaKey || event.ctrlKey)) return;
     // in a text field Cmd+A keeps meaning "select the text"
@@ -261,6 +279,7 @@ export function EditorPage() {
             isValidConnection={editor.isValidConnection}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
+            ariaLabelConfig={controlLabels}
             defaultEdgeOptions={edgeOptions}
             deleteKeyCode={editor.locked ? null : deleteKeys}
             nodesDraggable={!editor.locked}
@@ -363,7 +382,7 @@ export function EditorPage() {
                 {editor.run.active ? <Lock size={15} /> : <CirclePlay size={15} />} 실행 보기
               </Button>
             </Panel>
-            <Controls showInteractive={!editor.locked} />
+            <Controls onZoomIn={() => setZoomMode("free")} onZoomOut={() => setZoomMode("free")} showInteractive={!editor.locked} />
           </ReactFlow>
           </SubdagsExpanded.Provider>
           </HoveredNode.Provider>
