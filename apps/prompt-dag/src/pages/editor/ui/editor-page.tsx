@@ -4,7 +4,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/ui
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Background, Controls, MarkerType, Panel, ReactFlow, SelectionMode, ViewportPortal, useReactFlow } from "@xyflow/react";
+import { Background, MarkerType, Panel, ReactFlow, SelectionMode, ViewportPortal, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
@@ -14,6 +14,7 @@ import { ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye,
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
+import { CanvasControls } from "./canvas-controls";
 import "./editor-page.css";
 
 const controlKeys: Record<string, string> = { "+": "zoomin", "=": "zoomin", "-": "zoomout", f: "fitview", l: "interactive" };
@@ -28,7 +29,7 @@ const deleteKeys = ["Backspace", "Delete"];
 // dragging on empty canvas draws a selection box, so panning moves to the middle button, scrolling, or Space + drag
 const panButtons = [1];
 // leaves room for the toolbar that floats over the top of the canvas
-const fitOptions = { padding: 0.25 };
+const fitOptions = { padding: 0.25, maxZoom: 2 };
 const nodeTypes = { task: TaskNode, condition: ConditionNode, block: BlockNode, subdag: SubdagNode, context: ContextNode, note: NoteNode, text: TextNode };
 const edgeTypes = { bend: BendEdge };
 const alignButtons = [
@@ -307,6 +308,7 @@ export function EditorPage() {
               }
             }}
             minZoom={0.01}
+            maxZoom={32}
             onMoveStart={(event) => { if (event) setZoomMode("free"); }}
             fitView
           >
@@ -382,7 +384,7 @@ export function EditorPage() {
                 {editor.run.active ? <Lock size={15} /> : <CirclePlay size={15} />} 실행 보기
               </Button>
             </Panel>
-            <Controls onZoomIn={() => setZoomMode("free")} onZoomOut={() => setZoomMode("free")} showInteractive={!editor.locked} />
+            <CanvasControls locked={editor.locked} onManualZoom={() => setZoomMode("free")} />
           </ReactFlow>
           </SubdagsExpanded.Provider>
           </HoveredNode.Provider>

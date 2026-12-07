@@ -63,6 +63,8 @@ select:disabled { opacity: .45; cursor: default; }
 .editor-workspace { flex: 1; min-height: 0; }
 /* Space activates left-button panning. Hit the pane even over handles and selected nodes. */
 .editor-canvas .react-flow__pane.draggable::after { content: ""; position: absolute; inset: 0; z-index: 5; }
+.editor-region-zoom { position: absolute; inset: 0; z-index: 4; cursor: crosshair; touch-action: none; user-select: none; }
+.editor-region-zoom > div { position: absolute; border: 1px solid var(--dag-selection); background: rgb(37 99 235 / .12); pointer-events: none; }
 .editor-canvas { height: 100%; min-width: 0; }
 .editor-side {
   height: 100%;
