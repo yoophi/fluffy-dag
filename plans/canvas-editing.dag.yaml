@@ -1,0 +1,121 @@
+---
+blocks:
+- color: "#7aa7cf"
+  height: 140.0
+  id: canvas
+  members:
+  - pan
+  - keys
+  - region
+  title: 캔버스 조작
+  width: 650.0
+  x: 255.0
+  "y": -44.0
+- color: "#82ac8b"
+  height: 140.0
+  id: groups
+  members:
+  - group
+  - mcp-groups
+  title: 오브젝트 그룹
+  width: 470.0
+  x: 255.0
+  "y": 146.0
+- color: "#b097c4"
+  height: 140.0
+  id: integration
+  members:
+  - agent
+  - fit
+  title: MCP와 편집기
+  width: 470.0
+  x: 255.0
+  "y": 321.0
+documentId: cee1e96c-1ff2-4d08-87a0-52cb5f0ae476
+edges:
+- source: pan
+  target: verify
+- source: keys
+  target: verify
+- source: fit
+  target: verify
+- source: agent
+  target: verify
+- source: region
+  target: verify
+- source: mcp-groups
+  target: verify
+- source: sample
+  target: pan
+- source: sample
+  target: group
+- source: sample
+  target: agent
+- source: group
+  target: mcp-groups
+nodes:
+- id: sample
+  kind: task
+  prompt: 기능 구현 샘플을 별도 창에 열고 그래프와 실행 프롬프트를 확인한다.
+  status: done
+  title: 샘플 문서 열기
+  x: 0.0
+  "y": 170.0
+- id: pan
+  kind: task
+  prompt: 노드·연결선 위에서 Space 드래그로 캔버스를 이동한다.
+  status: done
+  title: Space로 화면 이동
+  x: 280.0
+  "y": 0.0
+- id: keys
+  kind: task
+  prompt: 확대·축소·전체 맞춤·조작 잠금 버튼에 단축키를 연결한다.
+  status: done
+  title: 캔버스 단축키
+  x: 500.0
+  "y": 0.0
+- id: fit
+  kind: task
+  prompt: MCP 문서 변경이 적용될 때마다 전체 그래프를 맞추고 창 크기 변경에도 유지한다.
+  status: done
+  title: MCP 변경 시 전체 맞춤
+  x: 500.0
+  "y": 365.0
+- id: agent
+  kind: task
+  prompt: 탭과 직접 전송·세션·워커 기능을 제거하고 MCP 편집을 유지한다.
+  status: done
+  title: 에이전트 탭 제거
+  x: 280.0
+  "y": 365.0
+- id: verify
+  kind: task
+  prompt: 빌드·테스트 및 샘플 캔버스 동작을 확인한다.
+  status: done
+  title: 통합 검증
+  x: 970.0
+  "y": 170.0
+- id: region
+  kind: task
+  prompt: 드래그한 사각형의 중심과 크기에 맞춰 캔버스 뷰를 변경한다.
+  status: done
+  title: 드래그한 영역 확대
+  x: 720.0
+  "y": 0.0
+- id: group
+  kind: task
+  prompt: 선택한 오브젝트를 함께 이동하고 위치와 연결을 보존해 그룹을 해제한다.
+  status: done
+  title: 오브젝트 그룹·해제
+  x: 280.0
+  "y": 190.0
+- id: mcp-groups
+  kind: task
+  prompt: set_dag 스키마·지침을 갱신하고 명시적 구성원과 새 배경의 자동 그룹화를 확인한다.
+  status: done
+  title: MCP 논리 그룹 등록
+  x: 500.0
+  "y": 190.0
+title: 캔버스 편집 · 세션 작업
+version: 2
