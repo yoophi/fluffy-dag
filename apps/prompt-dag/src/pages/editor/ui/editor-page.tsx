@@ -10,7 +10,7 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
   AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
 } from "lucide-react";
-import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, Fullscreen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
+import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
@@ -18,12 +18,6 @@ import { CanvasControls } from "./canvas-controls";
 import "./editor-page.css";
 
 const controlKeys: Record<string, string> = { "+": "zoomin", "=": "zoomin", "-": "zoomout", f: "fitview", l: "interactive" };
-const controlLabels = {
-  "controls.zoomIn.ariaLabel": "확대 (+)",
-  "controls.zoomOut.ariaLabel": "축소 (-)",
-  "controls.fitView.ariaLabel": "전체 맞춤 (F)",
-  "controls.interactive.ariaLabel": "조작 잠금·해제 (L)",
-};
 const edgeOptions = { markerEnd: { type: MarkerType.ArrowClosed } };
 const deleteKeys = ["Backspace", "Delete"];
 // dragging on empty canvas draws a selection box, so panning moves to the middle button, scrolling, or Space + drag
@@ -300,7 +294,6 @@ export function EditorPage() {
             isValidConnection={editor.isValidConnection}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
-            ariaLabelConfig={controlLabels}
             defaultEdgeOptions={edgeOptions}
             deleteKeyCode={editor.locked ? null : deleteKeys}
             nodesDraggable={!editor.locked}
@@ -375,15 +368,6 @@ export function EditorPage() {
               >
                 {subdagsExpanded ? <><EyeOff size={16} /> 서브 DAG 간략히</> : <><Eye size={16} /> 서브 DAG 펼쳐 보기</>}
               </Button>
-              <Button variant="outline"
-                type="button"
-                className="editor-align-wide"
-                aria-pressed={zoomMode === "fit_view"}
-                title="켜 두면 창 크기가 바뀌어도 모든 노드가 보이게 맞춥니다. 직접 확대하거나 옮기면 꺼집니다"
-                onClick={() => setZoomMode(zoomMode === "fit_view" ? "free" : "fit_view")}
-              >
-                <Fullscreen size={16} /> 화면 맞춤 유지
-              </Button>
               <select
                 aria-label="완료한 작업 보기"
                 title="완료로 표시한 작업과 거기 연결된 선을 어떻게 보일지 고릅니다. 문서와 프롬프트는 바뀌지 않습니다"
@@ -399,14 +383,15 @@ export function EditorPage() {
               {editor.guides.x !== undefined && <div className="editor-guide" data-axis="x" style={{ left: editor.guides.x }} />}
               {editor.guides.y !== undefined && <div className="editor-guide" data-axis="y" style={{ top: editor.guides.y }} />}
             </ViewportPortal>
-            <Panel position="bottom-right">
+            <Panel position="bottom-left">
               <Button variant="outline" type="button" className="run-toggle" aria-pressed={editor.run.active}
                 disabled={!editor.canToggleRun} onClick={() => void editor.toggleRun()}
                 title={editor.run.active ? "실행 보기를 끝내고 편집합니다" : "구조를 잠그고 실행 결과를 봅니다"}>
                 {editor.run.active ? <Lock size={15} /> : <CirclePlay size={15} />} 실행 보기
               </Button>
             </Panel>
-            <CanvasControls locked={editor.locked} onManualZoom={() => setZoomMode("free")} />
+            <CanvasControls locked={editor.locked} fitting={zoomMode === "fit_view"}
+              onToggleFit={() => setZoomMode(zoomMode === "fit_view" ? "free" : "fit_view")} onManualZoom={() => setZoomMode("free")} />
           </ReactFlow>
           </SubdagsExpanded.Provider>
           </HoveredNode.Provider>

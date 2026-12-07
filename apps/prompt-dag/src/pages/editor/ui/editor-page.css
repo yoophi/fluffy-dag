@@ -198,3 +198,8 @@ select:disabled { opacity: .45; cursor: default; }
 .editor .react-flow__node.group-member, .editor .react-flow__node.group-member * { pointer-events: none !important; }
 
 .editor .editing-group .block-node { border-style: dashed; }
+
+.editor-zoom { display: flex; align-items: center; margin: 0 25px 24px 0; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); box-shadow: 0 4px 12px #51433113; }
+.editor-zoom output { min-width: 43px; text-align: center; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.editor-zoom .react-flow__controls-fitview { border-left: 1px solid var(--border); }
+.editor-zoom button[aria-pressed="true"] { background: var(--secondary); color: var(--primary); }

@@ -1,6 +1,8 @@
-import { ControlButton, Controls, useReactFlow, type XYPosition } from "@xyflow/react";
-import { ScanSearch } from "lucide-react";
+import { Panel, useStore, useStoreApi, useReactFlow, type XYPosition } from "@xyflow/react";
+import { Focus, Lock, Maximize, Minus, Plus, ScanSearch, Unlock } from "lucide-react";
 import { useEffect, useState, type PointerEvent } from "react";
+
+import { Button } from "@yoophi/ui/components/button";
 
 function localPoint(event: PointerEvent<HTMLDivElement>) {
   const box = event.currentTarget.getBoundingClientRect();
@@ -10,8 +12,15 @@ function localPoint(event: PointerEvent<HTMLDivElement>) {
   };
 }
 
-export function CanvasControls({ locked, onManualZoom }: { locked: boolean; onManualZoom: () => void }) {
-  const { fitBounds, screenToFlowPosition } = useReactFlow();
+export function CanvasControls({ locked, fitting, onManualZoom, onToggleFit }: {
+  locked: boolean; fitting: boolean; onManualZoom: () => void; onToggleFit: () => void;
+}) {
+  const { fitBounds, fitView, screenToFlowPosition, zoomIn, zoomOut } = useReactFlow();
+  const store = useStoreApi();
+  const percent = useStore(state => Math.round(state.transform[2] * 100));
+  const atMin = useStore(state => state.transform[2] <= state.minZoom);
+  const atMax = useStore(state => state.transform[2] >= state.maxZoom);
+  const interactive = useStore(state => state.nodesDraggable || state.nodesConnectable || state.elementsSelectable);
   const [active, setActive] = useState(false);
   const [drag, setDrag] = useState<{ start: XYPosition; end: XYPosition } | null>(null);
   function cancel() {
@@ -47,10 +56,24 @@ export function CanvasControls({ locked, onManualZoom }: { locked: boolean; onMa
     void fitBounds({ ...start, width: stop.x - start.x, height: stop.y - start.y }, { padding: 0 });
   }
   return <>
-    <Controls onZoomIn={onManualZoom} onZoomOut={onManualZoom} showInteractive={!locked}>
-      <ControlButton title="영역 확대 (드래그로 선택, Esc로 취소)" aria-label="영역 확대" aria-pressed={active}
-        onClick={() => active ? cancel() : setActive(true)}><ScanSearch /></ControlButton>
-    </Controls>
+    <Panel position="bottom-right" className="editor-zoom" role="group" aria-label="캔버스 배율">
+      <Button type="button" variant="ghost" size="icon" className="react-flow__controls-zoomout" aria-label="축소" title="축소 (-)"
+        disabled={atMin} onClick={() => { onManualZoom(); void zoomOut(); }}><Minus size={16} /></Button>
+      <output aria-label="현재 배율">{percent}%</output>
+      <Button type="button" variant="ghost" size="icon" className="react-flow__controls-zoomin" aria-label="확대" title="확대 (+)"
+        disabled={atMax} onClick={() => { onManualZoom(); void zoomIn(); }}><Plus size={16} /></Button>
+      <Button type="button" variant="ghost" size="icon" className="react-flow__controls-fitview" aria-label="전체 맞춤" title="전체 맞춤 (F)"
+        onClick={() => void fitView()}><Maximize size={16} /></Button>
+      <Button type="button" variant="ghost" size="icon" aria-label="화면 맞춤 유지" title="화면 맞춤 유지" aria-pressed={fitting}
+        onClick={onToggleFit}><Focus size={16} /></Button>
+      <Button type="button" variant="ghost" size="icon" title="영역 확대 (Esc로 취소)" aria-label="영역 확대" aria-pressed={active}
+        onClick={() => active ? cancel() : setActive(true)}><ScanSearch size={16} /></Button>
+      {!locked && <Button type="button" variant="ghost" size="icon" className="react-flow__controls-interactive"
+        aria-label="조작 잠금" title="조작 잠금·해제 (L)" aria-pressed={!interactive}
+        onClick={() => store.setState({ nodesDraggable: !interactive, nodesConnectable: !interactive, elementsSelectable: !interactive })}>
+        {interactive ? <Unlock size={16} /> : <Lock size={16} />}
+      </Button>}
+    </Panel>
     {active && <div className="editor-region-zoom"
       onPointerDown={event => {
         if (event.button !== 0 || !event.isPrimary) return;
