@@ -103,6 +103,12 @@ export function EditorPage() {
     observer.observe(canvas.current);
     return () => observer.disconnect();
   }, [zoomMode, fitDrawn]);
+  useEffect(() => {
+    if (editor.remoteCanvasChange) {
+      setZoomMode("fit_view");
+      fitDrawn();
+    }
+  }, [editor.remoteCanvasChange, fitDrawn]);
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"inspector" | "prompt">("inspector");
   const [format, setFormat] = useState<PromptFormat>("markdown");

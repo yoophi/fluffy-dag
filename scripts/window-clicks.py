@@ -112,6 +112,12 @@ def exercise_run(driver, url):
         {"source": "check", "target": "build", "branch": "else", "back": True, "maxLoops": 3},
     ])
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="check"]'))
+    fit = driver.find_element(By.XPATH, '//button[normalize-space(.)="화면 맞춤 유지"]')
+    wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
+    fit.click()
+    wait.until(lambda _: fit.get_attribute("aria-pressed") == "false")
+    call("update_node", id="ship", title="Ship release")
+    wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
     toggle = driver.find_element(By.XPATH, '//button[normalize-space(.)="실행 보기"]')
     toggle.click()
     wait.until(lambda _: toggle.get_attribute("aria-pressed") == "true")

@@ -57,6 +57,7 @@ export function useEditor() {
   const prompts = useMemo(() => documentPrompts(graph), [structure]);
   const [saved, setSaved] = useState(snapshot);
   const [documentKey, setDocumentKey] = useState(0);
+  const [remoteCanvasChange, setRemoteCanvasChange] = useState(0);
   const [guides, setGuides] = useState<Guides>({});
   const [linked, setLinked] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -194,9 +195,10 @@ export function useEditor() {
     setBinding(nextBinding);
     setRevision(revision);
     if (conflicts.length) setError(`동시 편집 충돌 · 로컬 편집을 유지했습니다 (${conflicts.join(", ")}).`);
+    setRemoteCanvasChange(change => change + 1);
     if (sameDocument && sameCanvas(previous, document)) return;
     if (runLock.current) {
-      // Keep the viewport, selection and nested location while a running step changes status.
+      // Keep the selection and nested location while a running step changes status.
       let inner = document;
       const frames: typeof stack = [];
       for (const { id } of currentStack.current) {
@@ -384,7 +386,7 @@ export function useEditor() {
   }
 
   return {
-    nodes, edges, documentKey, guides, locked, switchingRun, dag, revision, syncNow, documentReady: !isTauri() || linked,
+    nodes, edges, documentKey, remoteCanvasChange, guides, locked, switchingRun, dag, revision, syncNow, documentReady: !isTauri() || linked,
     /** Renames the document; a blank title clears it, since the document format has no empty title. */
     setTitle: (title: string) => setBinding((current) => ({ ...current, title: title.trim() || undefined })),
     run: visibleRun(run, stack.length > 0),
