@@ -1,4 +1,4 @@
-import type { Dag, Workspace } from "./document";
+import type { Dag } from "./document";
 
 /** Templates contribute graph content only. Opening a legacy file allocates its ID for the next save. */
 export function documentBinding(source: Dag, template = false) {
@@ -7,16 +7,6 @@ export function documentBinding(source: Dag, template = false) {
     title: template ? undefined : source.title,
     documentId: (!template && source.documentId) || crypto.randomUUID(),
     workspace: template ? undefined : source.workspace,
-  };
-}
-
-/** A provider's session belongs to the working directory in which it was created. */
-export function workspaceAfterChange(previous: Workspace | undefined, next: Workspace | undefined) {
-  if (!next?.directory && !next?.agent) return undefined;
-  return {
-    directory: next.directory,
-    agent: next.agent,
-    sessionId: previous?.directory === next.directory && previous?.agent === next.agent ? next.sessionId : undefined,
   };
 }
 

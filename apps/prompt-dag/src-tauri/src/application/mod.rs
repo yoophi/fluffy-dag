@@ -1,14 +1,11 @@
-pub mod agent_requests;
 mod run;
 mod save;
 pub use run::{RunReport, RunState};
 pub use save::SaveOrigin;
 
-use crate::domain::{Dag, Workspace};
-use agent_requests::{AgentJob, AgentRequests, AgentSessions, RequestStatus};
+use crate::domain::Dag;
 use std::{
     collections::BTreeMap,
-    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc, Mutex,
@@ -53,34 +50,13 @@ pub type Prompts = std::collections::HashMap<String, String>;
 
 /// The DAG on screen and the prompts composed from it, shared by the webview and coding agents.
 pub struct LiveDag {
-    pub requests: Arc<AgentRequests>,
     state: Mutex<WindowDocument>,
     notifier: Box<dyn DagNotifier>,
-}
-
-/// A choice made in this window. Serialized document data cannot grant execution permission.
-#[derive(Clone, PartialEq, Eq)]
-struct ConfirmedDirectory {
-    selected: String,
-    resolved: PathBuf,
-}
-
-fn resolve_directory(directory: &str) -> Result<PathBuf, String> {
-    let path = Path::new(directory);
-    if path.is_absolute() {
-        if let Ok(resolved) = path.canonicalize() {
-            if resolved.is_dir() {
-                return Ok(resolved);
-            }
-        }
-    }
-    Err("절대 경로로 존재하는 작업 폴더를 선택하세요.".into())
 }
 
 pub struct WindowDocument {
     closed: bool,
     publishing_save: bool,
-    confirmed_directory: Option<ConfirmedDirectory>,
     pub dag: Dag,
     pub run: RunState,
     pub prompts: Prompts,
@@ -94,24 +70,12 @@ pub struct WindowDocument {
     location_epoch: u64,
 }
 
-impl WindowDocument {
-    fn document_epoch(&self, document_id: &str) -> Result<u64, String> {
-        if self.closed || self.dag.document_id.as_deref() != Some(document_id) {
-            Err("대상 문서가 닫혔거나 이 창에 다른 문서가 열렸습니다.".into())
-        } else {
-            Ok(self.location_epoch)
-        }
-    }
-}
-
 impl LiveDag {
-    fn new(notifier: Box<dyn DagNotifier>, sessions: Arc<AgentSessions>) -> Self {
+    fn new(notifier: Box<dyn DagNotifier>) -> Self {
         Self {
-            requests: Arc::new(AgentRequests::new(sessions)),
             state: Mutex::new(WindowDocument {
                 closed: false,
                 publishing_save: false,
-                confirmed_directory: None,
                 dag: Dag::empty(),
                 run: RunState::default(),
                 prompts: Prompts::new(),
@@ -154,62 +118,8 @@ impl LiveDag {
         next.workspace.clone_from(&state.dag.workspace);
         next.validate()?;
         state.dag = next;
-        self.requests.document_changed();
         state.version = next_document_version();
         state.prompts.clear();
-        state.initialized = true;
-        state.revision += 1;
-        self.notifier.replaced(&state.dag, state.revision);
-        Ok(())
-    }
-
-    /// The coding agent that made this document tells it where it works, so the user can send it requests at once.
-    /// It may fill in a document with no working folder yet, or refresh its own (same folder); it never moves a folder
-    /// the user chose. The folder counts as confirmed: the agent runs on this machine and reached the app directly.
-    pub fn adopt_workspace(&self, workspace: Workspace) -> Result<(), String> {
-        let directory = workspace
-            .directory
-            .clone()
-            .ok_or("directory is required: the agent's absolute working directory")?;
-        if workspace.agent.is_none() {
-            return Err("agent is required: claude, codex or pi".into());
-        }
-        if workspace
-            .session_id
-            .as_deref()
-            .is_some_and(|id| uuid::Uuid::parse_str(id).is_err())
-        {
-            return Err("sessionId must be the agent's session UUID".into());
-        }
-        let resolved = resolve_directory(&directory)?;
-        let mut state = self.state.lock().unwrap();
-        if state.run.active {
-            return Err(
-                "Structure is locked in run mode. End the run before editing the DAG.".into(),
-            );
-        }
-        let current = state
-            .dag
-            .workspace
-            .as_ref()
-            .and_then(|ws| ws.directory.as_deref());
-        if current.is_some_and(|current| current != directory) {
-            return Err(format!(
-                "This document already works in {}; only the user changes it, in the agent tab.",
-                current.unwrap_or_default()
-            ));
-        }
-        if state.dag.workspace.as_ref() != Some(&workspace) {
-            self.requests.reset();
-        }
-        state.dag.workspace = Some(workspace);
-        state.dag.ensure_document_id();
-        state.confirmed_directory = Some(ConfirmedDirectory {
-            selected: directory,
-            resolved,
-        });
-        self.requests.document_changed();
-        state.version = next_document_version();
         state.initialized = true;
         state.revision += 1;
         self.notifier.replaced(&state.dag, state.revision);
@@ -240,22 +150,7 @@ impl LiveDag {
             self.notifier.replaced(&state.dag, state.revision);
             return Err("Structure is locked in run mode.".into());
         }
-        if state.dag.workspace != document.workspace {
-            let new_directory = document
-                .workspace
-                .as_ref()
-                .and_then(|ws| ws.directory.as_deref());
-            if state
-                .confirmed_directory
-                .as_ref()
-                .is_some_and(|d| Some(d.selected.as_str()) != new_directory)
-            {
-                state.confirmed_directory = None;
-            }
-            self.requests.reset();
-        }
         if state.dag != document {
-            self.requests.document_changed();
             state.version = next_document_version();
         }
         state.dag = document;
@@ -287,8 +182,6 @@ impl LiveDag {
         {
             return Err("문서가 바뀌었거나 실행 보기에서 잠겨 있습니다.".into());
         }
-        self.requests.reset();
-        state.confirmed_directory = None;
         state.location_epoch += 1;
         state.revision += 1;
         state.version = next_document_version();
@@ -297,119 +190,6 @@ impl LiveDag {
         state.path = path;
         state.initialized = true;
         Ok(state.revision)
-    }
-
-    pub fn confirm_directory(
-        &self,
-        document_id: &str,
-        directory: String,
-    ) -> Result<String, String> {
-        let epoch = self.read(|s| s.document_epoch(document_id))?;
-        let resolved = resolve_directory(&directory)?;
-        let mut state = self.state.lock().unwrap();
-        if state.document_epoch(document_id)? != epoch {
-            return Err("폴더를 확인하는 동안 문서가 바뀌었습니다.".into());
-        }
-        state.confirmed_directory = Some(ConfirmedDirectory {
-            selected: directory.clone(),
-            resolved,
-        });
-        Ok(directory)
-    }
-
-    pub fn confirmed_directory(&self) -> Option<String> {
-        self.read(|state| {
-            state
-                .confirmed_directory
-                .as_ref()
-                .map(|d| d.selected.clone())
-        })
-    }
-
-    pub fn enqueue(
-        &self,
-        document_id: &str,
-        request_id: String,
-        prompt: String,
-        endpoint: String,
-    ) -> Result<(RequestStatus, Option<u64>), String> {
-        let (epoch, workspace, approval) = self.read(|state| -> Result<_, String> {
-            let epoch = state.document_epoch(document_id)?;
-            let workspace = state
-                .dag
-                .workspace
-                .as_ref()
-                .ok_or("작업 폴더와 에이전트를 지정하세요.")?;
-            let directory = workspace
-                .directory
-                .as_deref()
-                .ok_or("작업 폴더를 선택하세요.")?;
-            let approval = state
-                .confirmed_directory
-                .as_ref()
-                .filter(|d| d.selected == directory)
-                .ok_or("직접 전송하려면 이 창에서 작업 폴더를 확인하세요.")?;
-            Ok((epoch, workspace.clone(), approval.clone()))
-        })?;
-        if resolve_directory(&approval.selected)? != approval.resolved {
-            return Err("작업 폴더의 실제 위치가 바뀌었습니다. 폴더를 다시 확인하세요.".into());
-        }
-        let state = self.state.lock().unwrap();
-        if state.document_epoch(document_id)? != epoch
-            || state.dag.workspace.as_ref() != Some(&workspace)
-            || state.confirmed_directory.as_ref() != Some(&approval)
-        {
-            return Err("요청을 준비하는 동안 작업 설정이 바뀌었습니다. 다시 전송하세요.".into());
-        }
-        if state.publishing_save {
-            return Err("파일 저장을 마친 후 전송하세요.".into());
-        }
-        self.requests.submit(AgentJob {
-            request_id,
-            document_id: document_id.into(),
-            agent: workspace.agent.ok_or("에이전트를 선택하세요.")?,
-            directory: approval.resolved.to_string_lossy().into_owned(),
-            session_id: workspace.session_id.clone(),
-            prompt,
-            endpoint,
-        })
-    }
-
-    pub fn accept_session(
-        &self,
-        epoch: u64,
-        job: &AgentJob,
-        session_id: &str,
-    ) -> Result<(), String> {
-        let mut state = self.state.lock().unwrap();
-        if state.dag.document_id.as_ref() != Some(&job.document_id)
-            || !self.requests.is_running(epoch, &job.request_id)
-        {
-            return Err("요청에 연결된 문서 또는 세션이 변경되었습니다.".into());
-        }
-        if !state
-            .confirmed_directory
-            .as_ref()
-            .is_some_and(|d| d.resolved == Path::new(&job.directory))
-        {
-            return Err("요청 실행 중 작업 폴더가 변경되었습니다.".into());
-        }
-        let ws = state
-            .dag
-            .workspace
-            .as_mut()
-            .ok_or("문서에 연결된 에이전트가 없습니다.")?;
-        if ws.session_id != job.session_id || ws.agent != Some(job.agent) {
-            return Err("요청 실행 중 작업 설정이 변경되었습니다.".into());
-        }
-        if ws.session_id.as_deref() != Some(session_id) {
-            ws.session_id = Some(session_id.to_owned());
-            state.version = next_document_version();
-            state.revision += 1;
-            self.requests.document_changed();
-            self.notifier.replaced(&state.dag, state.revision);
-        }
-        Ok(())
     }
 
     pub fn set_run_mode(&self, active: bool) -> RunState {
@@ -440,7 +220,6 @@ impl LiveDag {
 /// Window labels stay unique for the lifetime of the app, including after a window closes.
 #[derive(Default)]
 pub struct DocumentWindows {
-    sessions: Arc<AgentSessions>,
     entries: Mutex<WindowEntries>,
 }
 
@@ -455,7 +234,7 @@ impl DocumentWindows {
         let mut entries = self.entries.lock().unwrap();
         entries.last += 1;
         let id = format!("w-{}", entries.last);
-        let document = Arc::new(LiveDag::new(notifier(&id), self.sessions.clone()));
+        let document = Arc::new(LiveDag::new(notifier(&id)));
         entries.documents.insert(id.clone(), document);
         id
     }
@@ -524,7 +303,6 @@ impl DocumentWindows {
     pub fn remove(&self, id: &str) {
         if let Some(live) = self.entries.lock().unwrap().documents.remove(id) {
             live.state.lock().unwrap().closed = true;
-            live.requests.reset();
         }
     }
 }
@@ -540,126 +318,8 @@ mod window_tests {
     }
 
     #[test]
-    fn opening_a_workspace_requires_a_directory_choice_in_that_window() {
-        use crate::domain::{AgentKind, Workspace};
-        let tmp = tempfile::tempdir().unwrap();
-        let directory = tmp.path().to_str().unwrap().to_owned();
-        let mut doc = Dag::empty();
-        doc.ensure_document_id();
-        doc.workspace = Some(Workspace {
-            directory: Some(directory.clone()),
-            agent: Some(AgentKind::Codex),
-            session_id: Some("saved-session".into()),
-        });
-        let id = doc.document_id.clone().unwrap();
-        let first = LiveDag::new(Box::new(Silent), Arc::default());
-        let other = LiveDag::new(Box::new(Silent), Arc::default());
-        let send = |live: &LiveDag, request_id: &str| {
-            live.enqueue(
-                &id,
-                request_id.into(),
-                "test".into(),
-                "http://localhost".into(),
-            )
-        };
-        for live in [&first, &other] {
-            live.sync(doc.clone(), Prompts::new(), None, 0).unwrap();
-            assert!(send(live, "unconfirmed").is_err());
-        }
-        first.confirm_directory(&id, directory.clone()).unwrap();
-        let (_, epoch) = send(&first, "confirmed").unwrap();
-        let job = first.requests.claim(epoch.unwrap(), "confirmed").unwrap();
-        assert_eq!(job.session_id.as_deref(), Some("saved-session"));
-        assert_eq!(
-            std::path::Path::new(&job.directory),
-            tmp.path().canonicalize().unwrap()
-        );
-        first
-            .accept_session(epoch.unwrap(), &job, "saved-session")
-            .unwrap();
-        assert!(send(&other, "different-window").is_err());
-        first
-            .switch_document(&id, doc, Prompts::new(), None, 0)
-            .unwrap();
-        assert!(first.confirmed_directory().is_none());
-        assert!(send(&first, "reopened").is_err());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn the_agent_that_made_a_document_fills_in_its_workspace_but_never_moves_the_users() {
-        use crate::domain::{AgentKind, Workspace};
-        let project = tempfile::tempdir().unwrap();
-        let elsewhere = tempfile::tempdir().unwrap();
-        let workspace = |directory: &str, session: Option<&str>| Workspace {
-            directory: Some(directory.to_owned()),
-            agent: Some(AgentKind::Claude),
-            session_id: session.map(str::to_owned),
-        };
-        let here = project.path().to_str().unwrap();
-        let live = LiveDag::new(Box::new(Silent), Arc::default());
-        assert!(live
-            .adopt_workspace(workspace("relative/dir", None))
-            .is_err());
-        assert!(live
-            .adopt_workspace(workspace(here, Some("not-a-uuid")))
-            .is_err());
-        live.adopt_workspace(workspace(here, None)).unwrap();
-        assert_eq!(live.confirmed_directory().as_deref(), Some(here));
-        // the same agent may refresh its session; another folder is the user's call
-        let session = "0b6f4a52-2f8e-4c39-9e43-7f3c2a8d5e11";
-        live.adopt_workspace(workspace(here, Some(session)))
-            .unwrap();
-        assert_eq!(
-            live.read(|s| s.dag.workspace.clone())
-                .unwrap()
-                .session_id
-                .as_deref(),
-            Some(session)
-        );
-        assert!(live
-            .adopt_workspace(workspace(elsewhere.path().to_str().unwrap(), None))
-            .is_err());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_retargeted_directory_link_requires_a_new_confirmation() {
-        use crate::domain::{AgentKind, Workspace};
-        use std::os::unix::fs::symlink;
-        let tmp = tempfile::tempdir().unwrap();
-        let first = tempfile::tempdir().unwrap();
-        let second = tempfile::tempdir().unwrap();
-        let link = tmp.path().join("project");
-        symlink(first.path(), &link).unwrap();
-        let mut doc = Dag::empty();
-        doc.ensure_document_id();
-        let id = doc.document_id.clone().unwrap();
-        let directory = link.to_str().unwrap().to_owned();
-        doc.workspace = Some(Workspace {
-            directory: Some(directory.clone()),
-            agent: Some(AgentKind::Pi),
-            session_id: None,
-        });
-        let live = LiveDag::new(Box::new(Silent), Arc::default());
-        live.sync(doc, Prompts::new(), None, 0).unwrap();
-        live.confirm_directory(&id, directory).unwrap();
-        std::fs::remove_file(&link).unwrap();
-        symlink(second.path(), &link).unwrap();
-        assert!(live
-            .enqueue(
-                &id,
-                "changed".into(),
-                "test".into(),
-                "http://localhost".into()
-            )
-            .is_err());
-        assert!(live.requests.status().is_none());
-    }
-
-    #[test]
     fn an_early_agent_write_survives_a_delayed_initial_sync() {
-        let live = LiveDag::new(Box::new(Silent), Arc::default());
+        let live = LiveDag::new(Box::new(Silent));
         live.replace(Dag::empty()).unwrap(); // explicitly empty, distinct from no document on startup
         let mut stale = Dag::empty();
         stale.serial = Some(42);
@@ -674,7 +334,7 @@ mod window_tests {
     #[test]
     fn replacing_the_graph_preserves_the_workspace_and_a_switch_rejects_late_syncs() {
         use crate::domain::{AgentKind, Workspace};
-        let live = LiveDag::new(Box::new(Silent), Arc::default());
+        let live = LiveDag::new(Box::new(Silent));
         let mut first = Dag::empty();
         first.ensure_document_id();
         first.workspace = Some(Workspace {

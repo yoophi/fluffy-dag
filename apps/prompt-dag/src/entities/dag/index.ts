@@ -15,8 +15,6 @@ export {
   boundary, branchLabels, changedNodes, collapse, composePrompt, defaultBlockColor, expand, holds, isGhost, lastSerial, promptFormats, renameNode, showsProgress, statusLabels, textStyles, stackVertically, summarize, createsCycle, fromDag, maxNodes, maxPromptLength, maxTitleLength,
   starter, starterName, toDag, type AgentKind, type Workspace, type Branch, type Dag, type DagEdge, type DagNode, type EdgeShape, type Kind, type PromptFormat, type Status, type TextStyle,
 } from "./model/document";
-export { applyAgentDocument, documentBinding, sameCanvas, workspaceAfterChange } from "./model/document-binding";
-export { formatAgentRequest } from "./model/agent-request";
-export { agentRequestStatus, isActiveRequest, type RequestStatus } from "./api/agent-requests";
+export { applyAgentDocument, documentBinding, sameCanvas } from "./model/document-binding";
 
 export { connectionPort } from "./model/edge-route";

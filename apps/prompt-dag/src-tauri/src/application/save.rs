@@ -1,6 +1,4 @@
-use super::{
-    agent_requests::RequestPhase, next_document_version, DocumentWindows, LiveDag, WindowDocument,
-};
+use super::{next_document_version, DocumentWindows, LiveDag, WindowDocument};
 use crate::domain::Dag;
 use std::path::Path;
 
@@ -32,27 +30,12 @@ impl LiveDag {
         })
     }
 
-    fn check_save(
-        &self,
-        state: &WindowDocument,
-        origin: &SaveOrigin,
-        fork: bool,
-    ) -> Result<(), String> {
+    fn check_save(&self, state: &WindowDocument, origin: &SaveOrigin) -> Result<(), String> {
         if state.closed || state.location_epoch != origin.epoch || state.path != origin.path {
             return Err("파일을 선택하거나 저장하는 동안 문서가 바뀌었습니다. 현재 문서에서 다시 저장하세요.".into());
         }
         if state.publishing_save {
             return Err("다른 저장이 진행 중입니다.".into());
-        }
-        if fork
-            && self
-                .requests
-                .status()
-                .is_some_and(|s| matches!(s.state, RequestPhase::Queued | RequestPhase::Running))
-        {
-            return Err(
-                "다른 이름으로 저장하기 전에 에이전트 요청을 완료하거나 취소하세요.".into(),
-            );
         }
         Ok(())
     }
@@ -75,7 +58,7 @@ impl DocumentWindows {
             .as_deref()
             .is_some_and(|old| !same_destination(Path::new(old), path));
         let mut disk = live.read(|state| {
-            live.check_save(state, origin, fork)?;
+            live.check_save(state, origin)?;
             Ok::<_, String>(state.dag.clone())
         })?;
         if fork {
@@ -89,7 +72,7 @@ impl DocumentWindows {
         let publish = stage(&disk)?;
         {
             let mut state = live.state.lock().unwrap();
-            live.check_save(&state, origin, fork)?;
+            live.check_save(&state, origin)?;
             state.publishing_save = true;
         }
 
@@ -100,7 +83,6 @@ impl DocumentWindows {
         state.publishing_save = false;
         result?;
         if fork {
-            live.requests.reset();
             fork_binding(&mut state.dag, fork_id);
             state.version = next_document_version();
             if state.run.active {

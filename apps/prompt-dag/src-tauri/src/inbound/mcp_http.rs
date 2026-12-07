@@ -201,9 +201,9 @@ fn tools() -> Value {
         },
         {
             "name":"close_window",
-            "description":"Close one named window. By default unsaved work, drafts or a busy editor keep it open and a reason is returned. Set confirm to true to offer the user a discard dialog. Read list_windows to verify closure.",
+            "description":"Close one named window. By default unsaved work or a busy editor keep it open and a reason is returned. Set confirm to true to offer the user a discard dialog. Read list_windows to verify closure.",
             "inputSchema":{"type":"object","required":["window"],"additionalProperties":false,"properties":{
-                "confirm":{"type":"boolean","default":false,"description":"Offer the normal confirmation dialog for unsaved changes or a draft."}}}
+                "confirm":{"type":"boolean","default":false,"description":"Offer the normal confirmation dialog for unsaved changes."}}}
         },
         {
             "name":"fit_view",
@@ -236,15 +236,6 @@ fn tools() -> Value {
                 "branch":{"enum":["then","else"]},
                 "iteration":{"type":"integer","minimum":1}
             }}
-        },
-        {
-            "name": "set_workspace",
-            "description": "Right after you open a window for your own plan, tell it where you work, so the user can send you follow-up requests from its agent tab. It fills in a document with no working folder, or refreshes your own (same directory); it never replaces a folder the user chose.",
-            "inputSchema": { "type": "object", "required": ["directory", "agent"], "properties": {
-                "directory": { "type": "string", "description": "Your absolute working directory (the project root you run in)." },
-                "agent": { "enum": ["claude", "codex", "pi"], "description": "Which coding agent you are." },
-                "sessionId": { "type": "string", "description": "Your current session UUID, so requests resume this conversation. Omit it if you do not know it; the first request then starts a new session." }
-            } }
         },
         {
             "name": "set_title",
@@ -303,31 +294,8 @@ struct WindowTools {
     shell: Box<dyn WindowShell>,
 }
 
-#[derive(Clone, Copy)]
-struct RequestScope<'a> {
-    window: &'a str,
-    id: &'a str,
-}
-
-fn call(
-    server: &WindowTools,
-    params: &Value,
-    request: Option<RequestScope<'_>>,
-) -> Result<String, String> {
+fn call(server: &WindowTools, params: &Value) -> Result<String, String> {
     let name = params["name"].as_str().unwrap_or("");
-    if request.is_some()
-        && matches!(
-            name,
-            "list_windows"
-                | "open_window"
-                | "close_all_windows"
-                | "close_window"
-                | "focus_window"
-                | "set_zoom_mode"
-        )
-    {
-        return Err("이 요청은 연결된 문서에서만 사용할 수 있습니다.".into());
-    }
     match name {
         "list_windows" => {
             let windows: Vec<_> = server
@@ -370,7 +338,6 @@ fn call(
                 .map(|v| v.as_bool().ok_or("confirm must be a boolean"))
                 .transpose()?
                 .unwrap_or(false);
-            // Release the registry lock before the webview queries its current request status.
             let uuid = server.windows.with_target(Some(id), document, |_, live| {
                 live.read(|s| s.dag.document_id.clone())
                     .ok_or_else(|| "Document window is still opening".to_string())
@@ -426,26 +393,9 @@ fn call(
                 .into(),
         );
     }
-    let window = match request {
-        Some(scope) if window.is_some_and(|window| window != scope.window) => {
-            return Err("직접 전송한 창에서만 이 요청을 사용할 수 있습니다.".into());
-        }
-        Some(scope) => Some(scope.window),
-        None => window,
-    };
     server
         .windows
         .with_target(window, document, |window_id, live| {
-            if let Some(request) = request {
-                let authorized = live.requests.status().is_some_and(|s| {
-                    s.request_id == request.id
-                        && Some(s.document_id.as_str()) == document
-                        && s.state == crate::application::agent_requests::RequestPhase::Running
-                });
-                if !authorized {
-                    return Err("실행이 종료되었거나 연결된 문서가 바뀌었습니다.".into());
-                }
-            }
             if name == "fit_view" {
                 server.shell.fit(window_id)?;
                 return Ok(format!("ok: fitted {window_id}"));
@@ -496,12 +446,6 @@ fn document_call(
             Ok(summary)
         }
         "get_instructions" => Ok(guide().to_owned()),
-        "set_workspace" => {
-            let workspace: crate::domain::Workspace =
-                serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
-            live.adopt_workspace(workspace)?;
-            Ok("ok: the agent tab can send requests to this agent now".into())
-        }
         "set_title" => edit(live, version, false, |document| {
             let title = arguments["title"]
                 .as_str()
@@ -689,12 +633,7 @@ fn count(document: &Value, list: &str) -> usize {
 }
 
 /// One JSON-RPC message in, one out. `None` for notifications.
-fn rpc(
-    live: &WindowTools,
-    req: &Value,
-    modern: bool,
-    request: Option<RequestScope<'_>>,
-) -> Option<Value> {
+fn rpc(live: &WindowTools, req: &Value, modern: bool) -> Option<Value> {
     let id = req.get("id")?;
     let method = req["method"].as_str().unwrap_or("");
     let server_info = json!({ "name": "prompt-dag", "version": env!("CARGO_PKG_VERSION") });
@@ -713,7 +652,7 @@ fn rpc(
         "ping" if !modern => json!({}),
         "tools/list" => json!({ "tools": tools() }),
         "tools/call" => {
-            let (text, is_error) = match call(live, &req["params"], request) {
+            let (text, is_error) = match call(live, &req["params"]) {
                 Ok(text) => (text, false),
                 Err(text) => (text, true),
             };
@@ -742,38 +681,14 @@ async fn mcp(
     Json(req): Json<Value>,
 ) -> Response {
     if req["method"] == "tools/call" && req["params"]["name"] == "close_window" {
-        return tauri::async_runtime::spawn_blocking(move || {
-            mcp_response(&live, headers, req, None)
-        })
-        .await
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        return tauri::async_runtime::spawn_blocking(move || mcp_response(&live, headers, req))
+            .await
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
     }
-    mcp_response(&live, headers, req, None)
+    mcp_response(&live, headers, req)
 }
 
-async fn agent_mcp(
-    State(live): State<Arc<WindowTools>>,
-    axum::extract::Path((window, request)): axum::extract::Path<(String, String)>,
-    headers: HeaderMap,
-    Json(req): Json<Value>,
-) -> Response {
-    mcp_response(
-        &live,
-        headers,
-        req,
-        Some(RequestScope {
-            window: &window,
-            id: &request,
-        }),
-    )
-}
-
-fn mcp_response(
-    live: &WindowTools,
-    headers: HeaderMap,
-    req: Value,
-    request: Option<RequestScope<'_>>,
-) -> Response {
+fn mcp_response(live: &WindowTools, headers: HeaderMap, req: Value) -> Response {
     // browsers always send Origin on cross-site POSTs and agents never do: keeps web pages from writing here
     if headers.contains_key("origin") {
         return StatusCode::FORBIDDEN.into_response();
@@ -790,7 +705,7 @@ fn mcp_response(
                 .into_response()
         }
     };
-    match rpc(live, &req, modern, request) {
+    match rpc(live, &req, modern) {
         Some(res) if modern && res["error"]["code"] == -32601 => {
             (StatusCode::NOT_FOUND, Json(res)).into_response()
         }
@@ -802,7 +717,6 @@ fn mcp_response(
 pub fn router(windows: Arc<DocumentWindows>, shell: impl WindowShell + 'static) -> Router {
     Router::new()
         .route("/mcp", post(mcp))
-        .route("/mcp/request/{window}/{request}", post(agent_mcp))
         .with_state(Arc::new(WindowTools {
             windows,
             shell: Box::new(shell),
@@ -927,7 +841,7 @@ mod tests {
     }
 
     fn rpc(live: &WindowTools, req: &Value) -> Option<Value> {
-        super::rpc(live, req, false, None)
+        super::rpc(live, req, false)
     }
 
     fn tool(live: &WindowTools, name: &str, arguments: Value) -> Value {
@@ -1061,7 +975,6 @@ mod tests {
             call(
                 &server,
                 &json!({"name":"get_dag","arguments":{"documentId":id}}),
-                None,
             )
         };
         assert!(read().is_err());
@@ -1073,18 +986,9 @@ mod tests {
             .unwrap();
         assert_ne!(version, prior_version);
         let add = json!({"name":"add_node","arguments":{"documentId":id,"expectedVersion":version,"id":"check","title":"검증"}});
-        assert!(call(
-            &server,
-            &add,
-            Some(RequestScope {
-                window: &new_window,
-                id: "obsolete-request"
-            })
-        )
-        .is_err());
-        call(&server, &add, None).unwrap();
+        call(&server, &add).unwrap();
         let stale = json!({"name":"update_node","arguments":{"documentId":id,"expectedVersion":version,"id":"check","title":"변경"}});
-        assert!(call(&server, &stale, None).is_err());
+        assert!(call(&server, &stale).is_err());
         assert_eq!(first.read(|s| s.dag.clone()), b);
         assert_eq!(second.read(|s| s.dag.nodes[0].title.clone()), "검증");
         let duplicate = server.shell.open().unwrap();
@@ -1098,60 +1002,13 @@ mod tests {
         assert!(call(
             &server,
             &json!({"name":"get_dag","arguments":{"documentId":id,"window":new_window}}),
-            None
         )
         .is_ok());
         assert!(call(
             &server,
             &json!({"name":"get_dag","arguments":{"documentId":id,"window":"w-1"}}),
-            None
         )
         .is_err());
-    }
-
-    #[test]
-    fn direct_request_follows_its_originating_window_when_uuids_are_duplicated() {
-        use crate::{application::agent_requests::AgentJob, domain::AgentKind};
-        let server = server();
-        let other = server.shell.open().unwrap();
-        let mut graph = Dag::empty();
-        graph.ensure_document_id();
-        let uuid = graph.document_id.clone().unwrap();
-        let first = server.windows.get("w-1").unwrap();
-        let second = server.windows.get(&other).unwrap();
-        for live in [&first, &second] {
-            live.sync(graph.clone(), Default::default(), None, 0)
-                .unwrap();
-        }
-        let job = AgentJob {
-            request_id: "direct".into(),
-            document_id: uuid.clone(),
-            agent: AgentKind::Pi,
-            directory: "/project".into(),
-            session_id: None,
-            prompt: "edit".into(),
-            endpoint: "unused".into(),
-        };
-        let epoch = second.requests.submit(job).unwrap().1.unwrap();
-        second.requests.claim(epoch, "direct").unwrap();
-        let scope = Some(RequestScope {
-            window: &other,
-            id: "direct",
-        });
-        let read = json!({"name":"get_dag","arguments":{"documentId":uuid}});
-        assert!(call(&server, &read, None).is_err());
-        let mut wrong = read.clone();
-        wrong["arguments"]["window"] = json!("w-1");
-        assert!(call(&server, &wrong, scope).is_err());
-        let version = serde_json::from_str::<Value>(&call(&server, &read, scope).unwrap()).unwrap()
-            ["version"]
-            .clone();
-        let add = json!({"name":"add_node","arguments":{"documentId":uuid,"expectedVersion":version,"id":"target","title":"Only original input window"}});
-        call(&server, &add, scope).unwrap();
-        assert!(first.read(|s| s.dag.nodes.is_empty()));
-        assert_eq!(second.read(|s| s.dag.nodes.len()), 1);
-        second.requests.finish(epoch, "direct", Ok("ok".into()));
-        assert!(call(&server, &read, scope).is_err());
     }
 
     #[test]
@@ -1168,8 +1025,7 @@ mod tests {
             )
             .unwrap();
         let list: Value =
-            serde_json::from_str(&call(&server, &json!({"name":"list_windows"}), None).unwrap())
-                .unwrap();
+            serde_json::from_str(&call(&server, &json!({"name":"list_windows"})).unwrap()).unwrap();
         assert_eq!(list[0]["path"], "/plans/alpha.dag.yaml");
         for name in [
             "get_dag",
@@ -1414,7 +1270,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            19
+            18
         );
         // the guide comes with the server: a pointer on connecting, the full text from a tool, without the skill's front matter
         assert!(init["result"]["instructions"]

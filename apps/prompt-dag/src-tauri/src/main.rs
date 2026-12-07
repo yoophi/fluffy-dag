@@ -107,16 +107,8 @@ const MCP_ADDR: &str = if cfg!(dev) {
 };
 
 fn main() {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--agent-worker")) {
-        if let Err(error) = infrastructure::agent_worker::run_stdio() {
-            eprintln!("{error}");
-            std::process::exit(1);
-        }
-        return;
-    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
         .menu(|app| {
             let menu = Menu::default(app)?;
             let item = MenuItem::with_id(
@@ -160,8 +152,6 @@ fn main() {
             // PROMPT_DAG_MCP_ADDR moves it, for a second copy of the app or the smoke test
             let address = std::env::var("PROMPT_DAG_MCP_ADDR").unwrap_or_else(|_| MCP_ADDR.into());
             let listener = std::net::TcpListener::bind(address)?;
-            let address = listener.local_addr()?;
-            app.manage(inbound::AgentEndpoint(format!("http://{address}/mcp")));
             listener.set_nonblocking(true)?;
             open_document_window(app.handle())?;
             tauri::async_runtime::spawn(async move {
@@ -171,14 +161,6 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            inbound::copy_agent_text,
-            inbound::submit_agent_request,
-            inbound::agent_request_status,
-            inbound::agent_endpoint,
-            inbound::choose_work_directory,
-            inbound::confirm_work_directory,
-            inbound::confirmed_work_directory,
-            inbound::cancel_agent_request,
             inbound::open_dag,
             inbound::save_dag,
             inbound::live_dag,

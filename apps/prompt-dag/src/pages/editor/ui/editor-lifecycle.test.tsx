@@ -3,10 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ReactFlowProvider } from "@xyflow/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { agentRequestStatus, type Dag } from "../../../entities/dag";
+import { type Dag } from "../../../entities/dag";
 import * as files from "../../../entities/dag/api/documents";
 import { useEditor } from "../../../features/edit-dag";
-import { AgentPanel } from "./agent-panel";
 
 const nativeWindow = vi.hoisted(() => ({ label: "w-test", onCloseRequested: vi.fn(), destroy: vi.fn() }));
 vi.mock("@tauri-apps/api/core", async (original) => ({
@@ -14,7 +13,6 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => nativeWindow }));
 vi.mock("../../../entities/dag/api/documents");
-vi.mock("../../../entities/dag/api/agent-requests", { spy: true });
 
 type Edit = { document: Dag; revision: number };
 type Editor = ReturnType<typeof useEditor>;
@@ -22,7 +20,6 @@ let editor: Editor;
 let root: Root;
 let emit: (edit: Edit) => void;
 let container: HTMLElement;
-const cleanInput = () => container.querySelector("textarea") as HTMLTextAreaElement;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -45,16 +42,9 @@ function title(document: Dag, id: string, text: string): Dag {
 
 function EditorProbe() {
   editor = useEditor();
-  return <AgentPanel key={`${editor.dag.documentId}:${editor.documentGeneration}`} editor={editor} visible />;
+  return null;
 }
 
-async function typeDraft(value: string) {
-  await act(async () => {
-    const field = cleanInput();
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 
 async function open(document: Dag, revision: number, path = "/A.yaml") {
   vi.mocked(files.openDocument).mockResolvedValueOnce({ document, path });
@@ -80,7 +70,6 @@ beforeEach(async () => {
   vi.mocked(files.getRunState).mockResolvedValue({ active: false, failures: {}, branches: {} });
   vi.mocked(files.listTemplates).mockResolvedValue([]);
   vi.mocked(files.liveDocument).mockResolvedValue(null);
-  vi.mocked(agentRequestStatus).mockResolvedValue(null);
   nativeWindow.onCloseRequested.mockResolvedValue(() => {});
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -101,12 +90,12 @@ test("open applies the newest buffered edit for the incoming UUID and filters ol
   const a = sample(), b = sample();
   await open(a, 1);
   expect(editor.dirty).toBe(false);
-  await typeDraft("discard with confirmation");
+  await act(async () => editor.setStatus("local", "doing"));
   const switchReply = deferred<number>();
   vi.mocked(files.openDocument).mockResolvedValueOnce({ document: b, path: "/B.yaml" });
   vi.mocked(files.switchDocument).mockReturnValueOnce(switchReply.promise);
   await act(async () => { editor.open(); });
-  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("작성 중인 에이전트 입력"));
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("저장하지 않은 문서 변경"));
   expect(editor.pending).toBe(true);
   expect(editor.dag.documentId).toBe(a.documentId);
   await act(async () => {
@@ -118,16 +107,14 @@ test("open applies the newest buffered edit for the incoming UUID and filters ol
   expect(editor.dag.nodes[1].title).toBe("newer change");
   expect(editor.revision).toBe(4);
   expect(editor.dirty).toBe(true);
-  expect(cleanInput().value).toBe("");
   await act(async () => { emit({ document: title(a, "remote", "late change for A"), revision: 8 }); });
   expect(editor.dag.documentId).toBe(b.documentId);
   expect(editor.revision).toBe(4);
 });
 
-test("a rejected open keeps the outgoing document, its pending edits and the request draft", async () => {
+test("a rejected open keeps the outgoing document, its pending edits", async () => {
   const a = sample(), b = sample();
   await open(a, 1);
-  await typeDraft("keep my draft");
   const switchReply = deferred<number>();
   vi.mocked(files.openDocument).mockResolvedValueOnce({ document: b, path: "/B.yaml" });
   vi.mocked(files.switchDocument).mockReturnValueOnce(switchReply.promise);
@@ -145,10 +132,9 @@ test("a rejected open keeps the outgoing document, its pending edits and the req
   expect(editor.dag.nodes[1].title).toBe("current document edit");
   expect(editor.revision).toBe(2);
   expect(editor.dirty).toBe(true);
-  expect(cleanInput().value).toBe("keep my draft");
 });
 
-test("Save As merges source and fork MCP revisions with an unsynced local edit and carries the draft", async () => {
+test("Save As merges source and fork MCP revisions with an unsynced local edit", async () => {
   const source = sample();
   await open(source, 1);
   const saveReply = deferred<Edit & { path: string }>();
@@ -157,7 +143,6 @@ test("Save As merges source and fork MCP revisions with an unsynced local edit a
   const [sourceId, forkId] = vi.mocked(files.saveDocument).mock.calls[0];
   expect(sourceId).toBe(source.documentId);
   expect(editor.pending).toBe(true);
-  await typeDraft("draft written while choosing a file");
   await act(async () => { editor.setStatus("local", "doing"); });
   const sourceEdit = title(source, "remote", "manual edit to source");
   await act(async () => { emit({ document: sourceEdit, revision: 2 }); });
@@ -176,8 +161,6 @@ test("Save As merges source and fork MCP revisions with an unsynced local edit a
   expect(editor.dag.nodes[1].title).toBe("manual edit to fork");
   expect(editor.revision).toBe(4);
   expect(editor.dirty).toBe(true);
-  expect(cleanInput().value).toBe("draft written while choosing a file");
-  expect(editor.agentInput.current.draft).toBe(true);
   await act(async () => { emit({ document: source, revision: 5 }); });
   await act(async () => { await editor.syncNow(); });
   expect(vi.mocked(files.syncDocument).mock.lastCall).toEqual([editor.dag, editor.prompts, "/fork.yaml", 4]);
@@ -208,45 +191,31 @@ test.each(["same file", "fork"])("a %s save keeps the disk snapshot distinct fro
   expect(editor.error).toBeNull();
 });
 
-test("a status lookup failure offers an explicit close decision and protects drafts and dirty changes", async () => {
+test("closing protects unsaved document changes", async () => {
   await open(sample(), 1);
   await act(async () => editor.setStatus("local", "doing"));
-  await typeDraft("unsent");
-  vi.mocked(agentRequestStatus).mockRejectedValue(new Error("transport unavailable"));
   vi.mocked(window.confirm).mockReturnValue(false);
   expect(await closeWindow()).toHaveBeenCalledOnce();
   const warning = vi.mocked(window.confirm).mock.lastCall?.[0];
-  expect(warning).toContain("에이전트 요청 상태");
   expect(warning).toContain("저장하지 않은 문서 변경");
-  expect(warning).toContain("작성 중인 에이전트 입력");
-  expect(cleanInput().value).toBe("unsent");
   vi.mocked(window.confirm).mockReturnValue(true);
   expect(await closeWindow()).not.toHaveBeenCalled();
-  vi.mocked(window.confirm).mockClear();
-  await act(async () => { editor.open(); });
-  expect(files.openDocument).toHaveBeenCalledTimes(1);
-  expect(editor.error).toContain("transport unavailable");
-  expect(window.confirm).not.toHaveBeenCalled();
-  vi.mocked(agentRequestStatus).mockResolvedValue({ documentId: editor.dag.documentId, requestId: "r", state: "running", message: null });
-  expect(await closeWindow()).toHaveBeenCalledOnce();
-  expect(window.confirm).not.toHaveBeenCalled();
 });
 
-test("MCP close identifies drafts without a dialog, honors a cancellation and closes an approved window", async () => {
+test("MCP close identifies unsaved changes without a dialog, honors a cancellation and closes an approved window", async () => {
   const a = sample();
   await open(a, 1);
-  await typeDraft("draft to keep");
+  await act(async () => editor.setStatus("local", "doing"));
   const close = vi.mocked(files.onCloseWindow).mock.calls[0][0];
   const request = { documentId: a.documentId!, reply: "receipt", confirm: false };
   const send = async (confirm: boolean) => { await act(async () => { await close({ ...request, confirm }); }); };
   await send(false);
-  expect(files.replyToClose).toHaveBeenLastCalledWith(request, "blocked", "작성 중인 에이전트 입력");
+  expect(files.replyToClose).toHaveBeenLastCalledWith(request, "blocked", "저장하지 않은 문서 변경");
   expect(window.confirm).not.toHaveBeenCalled();
   // The Tauri dialog plugin replaces window.confirm with an asynchronous native dialog.
   vi.mocked(window.confirm).mockImplementation((() => Promise.resolve(false)) as unknown as typeof window.confirm);
   await send(true);
   expect(nativeWindow.destroy).not.toHaveBeenCalled();
-  expect(cleanInput().value).toBe("draft to keep");
   vi.mocked(window.confirm).mockReturnValue(true);
   await send(true);
   expect(nativeWindow.destroy).toHaveBeenCalledTimes(1);

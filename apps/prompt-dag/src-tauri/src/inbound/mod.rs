@@ -1,6 +1,5 @@
 pub mod mcp_http;
 
-use crate::application::agent_requests::RequestStatus;
 use crate::{
     application::{open_document, DocumentStore, DocumentWindows, Prompts, RunState, SaveOrigin},
     domain::Dag,
@@ -12,115 +11,7 @@ use std::{
     sync::Arc,
 };
 use tauri::{AppHandle, Manager};
-use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, FilePath};
-
-pub struct AgentEndpoint(pub String);
-
-#[tauri::command]
-pub fn agent_endpoint(endpoint: tauri::State<AgentEndpoint>) -> String {
-    endpoint.0.clone()
-}
-
-#[tauri::command]
-pub async fn choose_work_directory(app: AppHandle) -> Result<Option<PathBuf>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        app.dialog()
-            .file()
-            .set_title("작업 디렉터리 선택")
-            .blocking_pick_folder()
-            .map(|picked| picked.into_path().map_err(|error| error.to_string()))
-            .transpose()
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub async fn confirm_work_directory(
-    window: tauri::WebviewWindow,
-    windows: tauri::State<'_, Arc<DocumentWindows>>,
-    document_id: String,
-    directory: String,
-) -> Result<String, String> {
-    let live = windows.get(window.label())?;
-    tauri::async_runtime::spawn_blocking(move || live.confirm_directory(&document_id, directory))
-        .await
-        .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub fn confirmed_work_directory(
-    window: tauri::WebviewWindow,
-    windows: tauri::State<Arc<DocumentWindows>>,
-    document_id: String,
-) -> Result<Option<String>, String> {
-    windows.with_target(Some(window.label()), Some(&document_id), |_, live| {
-        Ok(live.confirmed_directory())
-    })
-}
-
-#[tauri::command]
-pub fn cancel_agent_request(
-    window: tauri::WebviewWindow,
-    windows: tauri::State<Arc<DocumentWindows>>,
-    document_id: String,
-    request_id: String,
-) -> Result<RequestStatus, String> {
-    windows.with_target(Some(window.label()), Some(&document_id), |_, live| {
-        live.requests.cancel(&request_id)
-    })
-}
-
-#[tauri::command]
-pub fn copy_agent_text(app: AppHandle, text: String) -> Result<(), String> {
-    app.clipboard().write_text(text).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub async fn submit_agent_request(
-    window: tauri::WebviewWindow,
-    windows: tauri::State<'_, Arc<DocumentWindows>>,
-    endpoint: tauri::State<'_, AgentEndpoint>,
-    document_id: String,
-    request_id: String,
-    prompt: String,
-) -> Result<RequestStatus, String> {
-    uuid::Uuid::parse_str(&request_id).map_err(|_| "유효한 요청 ID가 필요합니다.")?;
-    let id = window.label();
-    let scoped_endpoint = format!("{}/request/{id}/{request_id}", endpoint.0);
-    let live = windows.get(id)?;
-    let (live, status, worker) = tauri::async_runtime::spawn_blocking(move || {
-        let (status, worker) = live.enqueue(&document_id, request_id, prompt, scoped_endpoint)?;
-        Ok::<_, String>((live, status, worker))
-    })
-    .await
-    .map_err(|error| error.to_string())??;
-    if let Some(epoch) = worker {
-        let weak = Arc::downgrade(&live);
-        crate::infrastructure::agent_worker::start(
-            live.requests.clone(),
-            epoch,
-            move |epoch, job, id| {
-                weak.upgrade()
-                    .ok_or("문서 창이 닫혔습니다.")?
-                    .accept_session(epoch, job, id)
-            },
-        );
-    }
-    Ok(status)
-}
-
-#[tauri::command]
-pub fn agent_request_status(
-    window: tauri::WebviewWindow,
-    windows: tauri::State<Arc<DocumentWindows>>,
-    document_id: String,
-) -> Result<Option<RequestStatus>, String> {
-    windows.with_target(Some(window.label()), Some(&document_id), |_, live| {
-        Ok(live.requests.status())
-    })
-}
 
 #[derive(Serialize)]
 pub struct OpenedDocument {
@@ -332,7 +223,7 @@ pub fn templates(app: AppHandle) -> Vec<TemplateData> {
 mod save_tests {
     use super::*;
     use crate::{
-        application::{agent_requests::AgentJob, DagNotifier, DocumentStore},
+        application::{DagNotifier, DocumentStore},
         domain::{AgentKind, Workspace},
     };
     struct Quiet;
@@ -406,22 +297,6 @@ mod save_tests {
         })
         .unwrap();
         let before = live.read(|s| s.revision);
-        let job = AgentJob {
-            request_id: "previous".into(),
-            document_id: id.clone(),
-            agent: AgentKind::Pi,
-            directory: temp.path().to_string_lossy().into(),
-            session_id: Some("original-session".into()),
-            prompt: "edit".into(),
-            endpoint: "unused".into(),
-        };
-        let epoch = live.requests.submit(job.clone()).unwrap().1.unwrap();
-        assert!(pick(&pick_copy, Some(copy.clone())).is_err()); // queued
-        live.requests.claim(epoch, "previous").unwrap();
-        assert!(pick(&pick_copy, Some(copy.clone())).is_err()); // running
-        assert!(!copy.exists());
-        live.requests
-            .finish(epoch, "previous", Ok("complete".into()));
         let receipt = pick(&pick_copy, Some(copy.clone())).unwrap().unwrap();
         let saved_copy = FileStore::new(copy.clone()).read().unwrap();
         assert_eq!(saved_copy.document_id.as_deref(), Some(fork.as_str()));
@@ -436,7 +311,6 @@ mod save_tests {
         assert!(live
             .sync(original, Default::default(), None, before)
             .is_err());
-        assert!(live.accept_session(epoch, &job, "late").is_err());
         assert!(live.read(|s| s.dag.workspace.as_ref().unwrap().session_id.is_none()));
     }
 }

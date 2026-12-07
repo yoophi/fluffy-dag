@@ -5,10 +5,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { addEdge, useEdgesState, useNodesState, useReactFlow, type Connection, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  agentRequestStatus, isActiveRequest, showsProgress, alignNodes, applyAgentDocument, documentBinding, sameCanvas, workspaceAfterChange, boxOf, distributeNodes, snapToGuides, type Alignment, type Guides,
+  showsProgress, alignNodes, applyAgentDocument, documentBinding, sameCanvas, boxOf, distributeNodes, snapToGuides, type Alignment, type Guides,
   emptyRun, visibleRun, onCloseWindow, replyToClose, type CloseWindowRequest, getRunState, onRunState, setRunMode,
   connectionPort, boundary, changedNodes, collapse, composePrompt, createsCycle, defaultBlockColor, expand, holds, isGhost, lastSerial, renameNode, stackVertically, fromDag, listTemplates, liveDocument, maxNodes, onAgentDocument, openDocument, saveDocument, switchDocument, syncDocument,
-  starter, starterName, toDag, type Branch, type Dag, type DagEdge, type DagNode, type EdgeShape, type Kind, type Status, type Workspace,
+  starter, starterName, toDag, type Branch, type Dag, type DagEdge, type DagNode, type EdgeShape, type Kind, type Status,
 } from "../../../entities/dag";
 
 const initial = fromDag(starter);
@@ -57,7 +57,6 @@ export function useEditor() {
   const prompts = useMemo(() => documentPrompts(graph), [structure]);
   const [saved, setSaved] = useState(snapshot);
   const [documentKey, setDocumentKey] = useState(0);
-  const [documentGeneration, setDocumentGeneration] = useState(0);
   const [guides, setGuides] = useState<Guides>({});
   const [linked, setLinked] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -111,40 +110,13 @@ export function useEditor() {
   const seenRevision = useRef(-1);
   const attached = useRef(false);
   const incomingEdits = useRef(new IncomingEdits());
-  const agentInput = useRef({ draft: false, unsentText: "", submitting: false });
-  const carryAgentDraft = useRef("");
   latest.current = dag;
   const dirty = snapshot !== saved;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
 
-  function unsavedWork() {
-    return [dirtyRef.current && "저장하지 않은 문서 변경", agentInput.current.draft && "작성 중인 에이전트 입력"].filter(Boolean).join(" 및 ");
-  }
-
-  async function canLeaveDocument(closing = false) {
-    const documentId = activeId.current;
-    let running = agentInput.current.submitting;
-    let statusUnavailable = false;
-    if (attached.current && !running) {
-      try {
-        running = isActiveRequest(await agentRequestStatus(documentId));
-      } catch (cause) {
-        if (!closing) throw cause;
-        statusUnavailable = true;
-      }
-    }
-    if (running || agentInput.current.submitting) {
-      setError("에이전트 요청이 진행 중입니다. 완료를 기다리거나 에이전트 탭에서 취소해 주세요.");
-      return false;
-    }
-    if (documentId !== activeId.current) return false;
-    const unsaved = unsavedWork();
-    if (statusUnavailable) {
-      const close = unsaved ? `${unsaved}을 버리고 창을 닫을까요?` : "창을 닫을까요?";
-      return window.confirm(`에이전트 요청 상태를 확인할 수 없어 진행 중인 요청이 중단될 수 있습니다. ${close}`);
-    }
-    return !unsaved || window.confirm(`${unsaved}을 버릴까요?`);
+  async function canLeaveDocument() {
+    return !dirtyRef.current || await window.confirm("저장하지 않은 문서 변경을 버릴까요?");
   }
 
   useEffect(() => {
@@ -156,12 +128,8 @@ export function useEditor() {
       setPending(true);
       try {
         if (activeId.current !== request.documentId) return blocked("창의 문서가 바뀌었습니다.");
-        const status = await agentRequestStatus(request.documentId);
-        if (agentInput.current.submitting || isActiveRequest(status)) return blocked("에이전트 요청이 진행 중입니다.");
-        if (activeId.current !== request.documentId) return blocked("창의 문서가 바뀌었습니다.");
-        const unsaved = unsavedWork();
+        const unsaved = dirtyRef.current ? "저장하지 않은 문서 변경" : "";
         const snapshot = JSON.stringify(latest.current);
-        const input = agentInput.current.unsentText;
         if (unsaved && !request.confirm) return blocked(unsaved);
         if (unsaved) {
           // Reply before the modal: the MCP caller need not wait for a human to choose.
@@ -170,8 +138,7 @@ export function useEditor() {
         } else {
           await replyToClose(request, "closing");
         }
-        if (activeId.current === request.documentId && snapshot === JSON.stringify(latest.current)
-          && input === agentInput.current.unsentText && !agentInput.current.submitting) {
+        if (activeId.current === request.documentId && snapshot === JSON.stringify(latest.current)) {
           await getCurrentWindow().destroy();
         }
       } catch (cause) {
@@ -192,7 +159,7 @@ export function useEditor() {
       busy.current = true;
       setPending(true);
       try {
-        if (!await canLeaveDocument(true)) event.preventDefault();
+        if (!await canLeaveDocument()) event.preventDefault();
       } catch (cause) {
         event.preventDefault();
         setError(String(cause));
@@ -227,8 +194,6 @@ export function useEditor() {
     setBinding(nextBinding);
     setRevision(revision);
     if (conflicts.length) setError(`동시 편집 충돌 · 로컬 편집을 유지했습니다 (${conflicts.join(", ")}).`);
-    // The first answer to a question can supply only the session ID. Leave the canvas,
-    // including the current sub-DAG, selection and viewport, in place in that case.
     if (sameDocument && sameCanvas(previous, document)) return;
     if (runLock.current) {
       // Keep the viewport, selection and nested location while a running step changes status.
@@ -284,8 +249,7 @@ export function useEditor() {
   async function syncNow() {
     if (!isTauri()) return;
     if (!attached.current) throw new Error("문서 연결을 기다려 주세요.");
-    // Deliver local snapshots in order. A pending debounced write must finish before
-    // the explicit flush used by Direct Send, even when both share a webview revision.
+    // Flush pending writes in order before saving or starting a run.
     await enqueueSync(pendingSync, async () => {
       if (activeId.current !== dag.documentId || seenRevision.current > revision)
         throw new Error("문서가 갱신되었습니다. 최신 내용을 확인해 주세요.");
@@ -390,8 +354,6 @@ export function useEditor() {
     setSerial(lastSerial(normalized));
     setPath(filePath);
     setError(null);
-    carryAgentDraft.current = "";
-    setDocumentGeneration((generation) => generation + 1);
     const pendingEdit = incomingEdits.current.finishSwitch(nextBinding.documentId, newRevision);
     if (pendingEdit) applyIncoming(pendingEdit.document, pendingEdit.revision);
   }
@@ -422,9 +384,7 @@ export function useEditor() {
   }
 
   return {
-    nodes, edges, documentKey, documentGeneration, carryAgentDraft, agentInput, guides, locked, switchingRun, dag, revision, syncNow, documentReady: !isTauri() || linked,
-    setWorkspace: (next: Workspace | undefined | ((current: Workspace | undefined) => Workspace | undefined)) =>
-      setBinding((current) => ({ ...current, workspace: workspaceAfterChange(current.workspace, typeof next === "function" ? next(current.workspace) : next) })),
+    nodes, edges, documentKey, guides, locked, switchingRun, dag, revision, syncNow, documentReady: !isTauri() || linked,
     /** Renames the document; a blank title clears it, since the document format has no empty title. */
     setTitle: (title: string) => setBinding((current) => ({ ...current, title: title.trim() || undefined })),
     run: visibleRun(run, stack.length > 0),
@@ -674,7 +634,6 @@ export function useEditor() {
             applyIncoming({ ...committed, documentId: sourceId }, result.revision);
           }
           if (fork) {
-            carryAgentDraft.current = agentInput.current.unsentText;
             const ws = latest.current.workspace;
             const binding = { title: latest.current.title, documentId: committed.documentId, workspace: ws && { ...ws, sessionId: undefined } };
             activeId.current = committed.documentId;

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { applyAgentDocument, documentBinding, sameCanvas, workspaceAfterChange } from "./document-binding";
-import { fromDag, starter, toDag, type Workspace } from "./document";
+import { applyAgentDocument, documentBinding, sameCanvas } from "./document-binding";
+import { fromDag, starter, toDag } from "./document";
 
 test("root identity survives an open and every template instance starts its own workspace", () => {
   const saved = { ...starter, ...documentBinding(starter), workspace: { directory: "/project", agent: "pi" as const, sessionId: "conversation" } };
@@ -10,13 +10,6 @@ test("root identity survives an open and every template instance starts its own 
   expect(template.workspace).toBeUndefined();
   expect(template.documentId).not.toBe(saved.documentId);
   expect(template.documentId).not.toBe(documentBinding(saved, true).documentId);
-});
-
-test("directory and agent changes clear the old provider's session", () => {
-  const binding: Workspace = { directory: "/repo", agent: "codex", sessionId: "session-A" };
-  expect(workspaceAfterChange(binding, { ...binding, directory: "/other" })?.sessionId).toBeUndefined();
-  expect(workspaceAfterChange(binding, { ...binding, agent: "claude" })?.sessionId).toBeUndefined();
-  expect(workspaceAfterChange(binding, { ...binding, sessionId: "new" })?.sessionId).toBe("new");
 });
 
 test("a remote edit during debounce merges independent node and workspace changes", () => {
