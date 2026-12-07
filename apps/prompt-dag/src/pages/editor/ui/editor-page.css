@@ -61,6 +61,8 @@ select:disabled { opacity: .45; cursor: default; }
 .editor-error span { overflow-wrap: anywhere; }
 
 .editor-workspace { flex: 1; min-height: 0; }
+/* Space activates left-button panning. Hit the pane even over handles and selected nodes. */
+.editor-canvas .react-flow__pane.draggable::after { content: ""; position: absolute; inset: 0; z-index: 5; }
 .editor-canvas { height: 100%; min-width: 0; }
 .editor-side {
   height: 100%;
