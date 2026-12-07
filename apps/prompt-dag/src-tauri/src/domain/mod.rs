@@ -55,6 +55,7 @@ pub struct Block {
     pub height: f64,
     /// Holds the nodes on it: they move with the block and cannot be picked one by one.
     pub locked: bool,
+    pub members: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -288,6 +289,18 @@ impl Dag {
             }
             if node.prompt.chars().count() > MAX_PROMPT_LENGTH {
                 return Err("A node prompt can hold at most 20,000 characters.");
+            }
+        }
+
+        let mut grouped = HashSet::new();
+        for block in &self.blocks {
+            if indegree.contains_key(block.id.as_str()) {
+                return Err("Blocks and nodes must have distinct IDs.");
+            }
+            for member in block.members.iter().flatten() {
+                if !indegree.contains_key(member.as_str()) || !grouped.insert(member) {
+                    return Err("Each group member must be an existing node in exactly one group.");
+                }
             }
         }
 

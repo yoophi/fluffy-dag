@@ -194,3 +194,7 @@ select:disabled { opacity: .45; cursor: default; }
 .editor .editor-title { width: 240px; height: 30px; border-color: transparent; background: transparent; font-weight: 700; box-shadow: none; }
 .editor .editor-title:hover:not(:disabled), .editor .editor-title:focus-visible { border-color: var(--input); background: var(--background); }
 .editor-identity strong { color: var(--muted-foreground); font-weight: 600; }
+
+.editor .react-flow__node.group-member, .editor .react-flow__node.group-member * { pointer-events: none !important; }
+
+.editor .editing-group .block-node { border-style: dashed; }

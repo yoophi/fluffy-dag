@@ -10,7 +10,7 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
   AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
 } from "lucide-react";
-import { ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, Fullscreen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
+import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, Fullscreen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
@@ -153,6 +153,12 @@ export function EditorPage() {
     // in a text field Cmd+A keeps meaning "select the text"
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     switch (event.key.toLowerCase()) {
+      case "g":
+        if (!typing && !editor.locked) {
+          event.preventDefault();
+          if (event.shiftKey) editor.ungroup(); else editor.groupSelection();
+        }
+        break;
       case "a": if (!typing) { event.preventDefault(); editor.selectAll(true); } break;
       // in a text field Cmd+Z keeps undoing the typing
       case "z": if (!typing) { event.preventDefault(); if (event.shiftKey) editor.redo(); else editor.undo(); } break;
@@ -208,8 +214,15 @@ export function EditorPage() {
     setTimeout(() => setCopied(false), 1500);
   }
 
+  function leaveGroupOutside(target: EventTarget | null) {
+    if (!editor.editingGroup || !(target instanceof Element)) return;
+    if (target.closest(".editor-side, .editor-align, .editor-actions")) return;
+    const id = target.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    if (!id || (id !== editor.editingGroup && editor.owners.get(id) !== editor.editingGroup)) editor.finishGroupEdit();
+  }
+
   return (
-    <main className="editor">
+    <main className="editor" onPointerDownCapture={e => leaveGroupOutside(e.target)} onFocusCapture={e => leaveGroupOutside(e.target)}>
       <header className="editor-chrome">
         <div className="editor-identity">
           <Workflow size={19} />
@@ -281,6 +294,7 @@ export function EditorPage() {
             nodes={editor.nodes}
             edges={editor.edges}
             onNodesChange={editor.onNodesChange}
+            onBeforeDelete={editor.onBeforeDelete}
             onEdgesChange={editor.onEdgesChange}
             onConnect={editor.connect}
             isValidConnection={editor.isValidConnection}
@@ -299,7 +313,7 @@ export function EditorPage() {
             fitViewOptions={fitOptions}
             onNodeMouseEnter={(_, node) => { if (node.type !== "block") setHoveredId(node.id); }}
             onNodeMouseLeave={() => setHoveredId(null)}
-            onNodeDoubleClick={(_, node) => { if (node.type === "subdag") editor.enter(node.id); }}
+            onNodeDoubleClick={(_, node) => { if (node.data.members?.length) editor.beginGroupEdit(node.id); else if (node.type === "subdag") editor.enter(node.id); }}
             onEdgeContextMenu={(event, edge) => {
               event.preventDefault();
               if (editor.locked || edge.className === "ghost-edge") return;
@@ -343,6 +357,8 @@ export function EditorPage() {
                   <ListTree size={16} /> 스택으로 정리
                 </Button>
                 <span className="editor-divider" />
+                <Button variant="outline" type="button" aria-label="그룹 만들기" title="그룹 만들기 (Cmd/Ctrl+G)" disabled={!editor.canGroup} onClick={editor.groupSelection}><Group size={16} /></Button>
+                <Button variant="outline" type="button" aria-label="그룹 해제" title="그룹 해제 (Cmd/Ctrl+Shift+G)" disabled={!editor.canUngroup} onClick={editor.ungroup}><Ungroup size={16} /></Button>
                 <Button variant="outline" type="button" className="editor-align-wide" disabled={!editor.canAddBlock} title="선택한 노드 뒤에 배경 블록 만들기" onClick={editor.addBlock}>
                   <SquareDashed size={16} /> 배경 만들기
                 </Button>
@@ -509,7 +525,7 @@ export function EditorPage() {
                     onChange={(event) => editor.updateSelected({ color: event.target.value })}
                   />
                 </label>
-                <Button variant="outline"
+                {!editor.selected.data.members?.length && <Button variant="outline"
                   type="button"
                   aria-pressed={!!editor.selected.data.locked}
                   title="잠그면 배경을 옮길 때 위의 노드가 함께 움직이고, 노드를 하나씩 선택할 수 없습니다"
@@ -517,7 +533,7 @@ export function EditorPage() {
                   onClick={editor.toggleLock}
                 >
                   {editor.selected.data.locked ? <><LockOpen size={16} /> 잠금 풀기</> : <><Lock size={16} /> 잠그기</>}
-                </Button>
+                </Button>}
               </>
             ) : editor.selected ? (
               <>

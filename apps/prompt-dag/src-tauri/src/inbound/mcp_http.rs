@@ -569,6 +569,14 @@ fn document_call(
             let before = (count(document, "nodes"), count(document, "edges"));
             if !node.is_null() {
                 keep(document, "nodes", |other| &other["id"] != node);
+                for block in document
+                    .get_mut("blocks")
+                    .and_then(Value::as_array_mut)
+                    .into_iter()
+                    .flatten()
+                {
+                    keep(block, "members", |member| member != node);
+                }
                 keep(document, "edges", |edge| {
                     &edge["source"] != node && &edge["target"] != node
                 });

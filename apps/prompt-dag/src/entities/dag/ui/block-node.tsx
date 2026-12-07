@@ -10,7 +10,7 @@ export function BlockNode({ data, selected }: NodeProps<DagNode>) {
   const run = useContext(CanvasRun);
   return (
     <>
-      <NodeResizer isVisible={selected && !data.locked && !run.active} minWidth={80} minHeight={60} />
+      <NodeResizer isVisible={selected && !data.members?.length && !data.locked && !run.active} minWidth={80} minHeight={60} />
       <div className="block-node" data-selected={selected} style={{ "--block": data.color } as CSSProperties}>
         {data.locked && <Lock size={12} aria-label="잠김" />} {data.label}
       </div>

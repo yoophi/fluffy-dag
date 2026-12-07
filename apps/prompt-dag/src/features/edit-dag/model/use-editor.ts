@@ -1,8 +1,9 @@
 import { connectDocument, enqueueSync } from "./document-sync";
+import { groupBounds, moveGroupMembers } from "./object-groups";
 import { IncomingEdits } from "./incoming-edits";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { addEdge, useEdgesState, useNodesState, useReactFlow, type Connection, type EdgeChange, type NodeChange } from "@xyflow/react";
+import { addEdge, applyNodeChanges, useEdgesState, useNodesState, useReactFlow, type Connection, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   showsProgress, alignNodes, applyAgentDocument, documentBinding, sameCanvas, boxOf, distributeNodes, snapToGuides, type Alignment, type Guides,
@@ -29,6 +30,39 @@ function documentPrompts(document: Dag) {
 export function useEditor() {
   const flow = useReactFlow<DagNode, DagEdge>();
   const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
+  const [editingGroup, setEditingGroup] = useState<string | null>(null);
+  const owners = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const group of nodes) {
+      for (const member of group.data.members ?? []) result.set(member, group.id);
+    }
+    return result;
+  }, [nodes]);
+  const visibleNodes = useMemo(() => nodes.map(node => {
+    if (node.id === editingGroup) return { ...node, draggable: false, className: "editing-group" };
+    const owner = owners.get(node.id);
+    if (owner && owner !== editingGroup) return {
+      ...node, className: "group-member", selected: false, selectable: false,
+      draggable: false, connectable: false, focusable: false,
+    };
+    return node;
+  }), [nodes, owners, editingGroup]);
+  function finishGroupEdit() {
+    if (!editingGroup) return;
+    setEditingGroup(null);
+    setNodes(current => {
+      const group = current.find(n => n.id === editingGroup);
+      const members = current.filter(n => group?.data.members?.includes(n.id));
+      if (!members.length) return current;
+      const { x, y, width, height } = groupBounds(members);
+      return current.map(n => n === group ? { ...n, position: { x, y }, width, height }
+        : group?.data.members?.includes(n.id) ? { ...n, selected: false } : n);
+    });
+  }
+  useEffect(() => {
+    window.addEventListener("blur", finishGroupEdit);
+    return () => window.removeEventListener("blur", finishGroupEdit);
+  }, [editingGroup]);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
   // `view` is what the canvas shows: the whole DAG, or one sub DAG being edited on its own.
   // `stack` remembers the DAGs it was entered from, so `dag` is always the whole document.
@@ -269,6 +303,7 @@ export function useEditor() {
 
   /** Puts a DAG on the canvas. Inside a sub DAG (`frames` not empty) it is framed by ghosts for its surroundings. */
   function show(document: Dag, frames: typeof stack, refit = true) {
+    setEditingGroup(null);
     const next = fromDag(document);
     const frame = frames[frames.length - 1];
     const around = frame ? boundary(frame.parent, frame.id, document) : { nodes: [], edges: [] };
@@ -385,8 +420,21 @@ export function useEditor() {
       : node));
   }
 
+  const groupable = nodes.filter(n => n.selected && n.type !== "block" && !isGhost(n.id) && !owners.has(n.id));
+  function addBlock(group: boolean) {
+    const members = group ? groupable : nodes.filter(n => n.selected && n.type !== "block");
+    if (locked || members.length < (group ? 2 : 1)) return;
+    const bounds = groupBounds(members);
+    const block = fromDag({
+      version: 2, nodes: [], edges: [],
+      blocks: [{ id: crypto.randomUUID(), title: "그룹", color: defaultBlockColor, ...bounds,
+        members: group ? members.map(n => n.id) : undefined }],
+    }).nodes[0];
+    setNodes(current => [{ ...block, selected: group }, ...current.map(n => group && n.selected ? { ...n, selected: false } : n)]);
+  }
+
   return {
-    nodes, edges, documentKey, remoteCanvasChange, guides, locked, switchingRun, dag, revision, syncNow, documentReady: !isTauri() || linked,
+    nodes: visibleNodes, edges, documentKey, remoteCanvasChange, guides, locked, switchingRun, dag, revision, syncNow, documentReady: !isTauri() || linked,
     /** Renames the document; a blank title clears it, since the document format has no empty title. */
     setTitle: (title: string) => setBinding((current) => ({ ...current, title: title.trim() || undefined })),
     run: visibleRun(run, stack.length > 0),
@@ -420,7 +468,7 @@ export function useEditor() {
       if (changes.length === 1 && change.type === "position" && change.dragging && change.position && moving) {
         const snapped = snapToGuides(
           { ...boxOf(moving), ...change.position },
-          nodes.filter((node) => node !== moving).map(boxOf),
+          nodes.filter((node) => node !== moving && owners.get(node.id) !== moving.id).map(boxOf),
         );
         change.position = snapped.position;
         dropPosition.current = snapped.position;
@@ -440,7 +488,7 @@ export function useEditor() {
         const to = move.position;
         setNodes((current) => {
           const block = current.find((node) => node.id === move.id && node.type === "block" && node.data.locked);
-          if (!block) return current;
+          if (!block || block.data.members?.length) return current;
           const area = { ...block.position, width: block.width ?? 0, height: block.height ?? 0 };
           const [dx, dy] = [to.x - block.position.x, to.y - block.position.y];
           return current.map((node) => node.className === "locked-member" && holds(area, node.position)
@@ -448,7 +496,16 @@ export function useEditor() {
             : node);
         });
       }
-      onNodesChange(changes);
+      const removed = new Set(changes.filter(c => c.type === "remove").map(c => c.id));
+      setNodes(current => {
+        let next = moveGroupMembers(current, applyNodeChanges(changes, current));
+        if (removed.size) next = next.flatMap(n => {
+          if (!n.data.members?.some(id => removed.has(id))) return [n];
+          const members = n.data.members.filter(id => !removed.has(id));
+          return members.length ? [{ ...n, data: { ...n.data, members } }] : [];
+        });
+        return next;
+      });
     },
     /** Folds the selected nodes into one sub DAG node. */
     foldSelected: () => {
@@ -484,20 +541,31 @@ export function useEditor() {
       show({ ...view, blocks: view.blocks?.map((block) => block.id === id ? { ...block, locked: !block.locked } : block) }, stack, false);
     },
     canAddBlock: nodes.some((node) => node.selected && node.type !== "block"),
-    /** Puts a background block behind the selected nodes, sized to hold them with room for its title. */
-    addBlock: () => {
-      const boxes = nodes.filter((node) => node.selected && node.type !== "block").map(boxOf);
-      if (boxes.length === 0) return;
-      const x = Math.min(...boxes.map((box) => box.x)) - 24;
-      const y = Math.min(...boxes.map((box) => box.y)) - 44;
-      const width = Math.max(...boxes.map((box) => box.x + box.width)) + 24 - x;
-      const height = Math.max(...boxes.map((box) => box.y + box.height)) + 24 - y;
-      const block = fromDag({
-        version: 2, nodes: [], edges: [],
-        blocks: [{ id: crypto.randomUUID(), title: "그룹", color: defaultBlockColor, x, y, width, height }],
-      }).nodes[0];
-      // first in the list so it is drawn underneath everything else
-      setNodes((current) => [block, ...current]);
+    addBlock: () => addBlock(false),
+    groupSelection: () => addBlock(true),
+    canGroup: !locked && groupable.length > 1,
+    editingGroup, owners, finishGroupEdit,
+    beginGroupEdit: (id: string) => {
+      if (locked) return;
+      setEditingGroup(id);
+      setNodes(current => current.map(n => n.selected ? { ...n, selected: false } : n));
+    },
+    canUngroup: !locked && nodes.some(n => n.selected && n.data.members?.length),
+    ungroup: () => {
+      if (locked) return;
+      const selected = nodes.filter(n => n.selected && n.data.members?.length);
+      const released = new Set(selected.flatMap(n => n.data.members ?? []));
+      setEditingGroup(null);
+      setNodes(current => current.filter(n => !selected.includes(n)).map(n => released.has(n.id) ? { ...n, selected: true } : n));
+    },
+    onBeforeDelete: async (deleting: { nodes: DagNode[]; edges: DagEdge[] }) => {
+      if (runLock.current) return false;
+      const ids = new Set(deleting.nodes.flatMap(n => [n.id, ...(n.data.members ?? [])]));
+      const edgeIds = new Set(deleting.edges.map(e => e.id));
+      return {
+        nodes: nodes.filter(n => ids.has(n.id)),
+        edges: edges.filter(e => edgeIds.has(e.id) || ids.has(e.source) || ids.has(e.target)),
+      };
     },
     /** Turns a node (the selected one unless named) into a task, a condition or a context note, fixing its lines to suit. */
     setKind: (kind: Exclude<Kind, "subdag">, id = nodes.find((node) => node.selected)?.id) => {
@@ -530,6 +598,7 @@ export function useEditor() {
       const renamed = from === undefined ? null : renameNode(view, from, to.trim());
       if (!renamed) return false;
       show(renamed, stack, false);
+      setEditingGroup(editingGroup);
       setNodes((current) => current.map((node) => node.id === to.trim() ? { ...node, selected: true } : node));
       return true;
     },
@@ -560,7 +629,7 @@ export function useEditor() {
     },
     /** Selects every node that can be selected, or clears the selection of nodes and lines. */
     selectAll: (on: boolean) => {
-      setNodes((current) => current.map((node) => ({ ...node, selected: on && node.selectable !== false })));
+      setNodes((current) => current.map((node) => ({ ...node, selected: on && node.selectable !== false && (editingGroup ? owners.get(node.id) === editingGroup : !owners.has(node.id)) })));
       setEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
     },
     canUndo: !locked && (steps.undo > 0 || (history.current.present !== null && history.current.present.key !== graphSnapshot)),
@@ -568,8 +637,8 @@ export function useEditor() {
     undo: () => travel(true),
     redo: () => travel(false),
     canDistribute: nodes.filter((node) => node.selected).length > 2,
-    distribute: (axis: "x" | "y") => setNodes((current) => distributeNodes(current, axis)),
-    align: (alignment: Alignment) => setNodes((current) => alignNodes(current, alignment)), path, dirty, pending, error,
+    distribute: (axis: "x" | "y") => setNodes((current) => moveGroupMembers(current, distributeNodes(current, axis))),
+    align: (alignment: Alignment) => setNodes((current) => moveGroupMembers(current, alignNodes(current, alignment))), path, dirty, pending, error,
     selected: nodes.find((node) => node.selected),
     prompts,
     canAddNode: !locked && nodes.length < maxNodes,

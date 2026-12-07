@@ -38,6 +38,8 @@ struct BlockData {
     height: f64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    members: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -240,6 +242,7 @@ impl From<DocumentData> for Dag {
                     width: block.width,
                     height: block.height,
                     locked: block.locked,
+                    members: block.members,
                 })
                 .collect(),
             title: data.title,
@@ -300,6 +303,7 @@ impl From<&Dag> for DocumentData {
                     width: block.width,
                     height: block.height,
                     locked: block.locked,
+                    members: block.members.clone(),
                 })
                 .collect(),
             title: document.title.clone(),

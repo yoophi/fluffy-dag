@@ -1,7 +1,7 @@
 import { Position, type Edge, type Node } from "@xyflow/react";
 
 /** A step, or a background block (`type: "block"`) that only carries a label and a colour. */
-export type DagNode = Node<{ label: string; prompt: string; color?: string; locked?: boolean; dag?: Dag; each?: string; style?: TextStyle; thenDown?: boolean; status?: Status }>;
+export type DagNode = Node<{ label: string; prompt: string; color?: string; members?: string[]; locked?: boolean; dag?: Dag; each?: string; style?: TextStyle; thenDown?: boolean; status?: Status }>;
 type Point = { x: number; y: number };
 /** `bend` is where the user dragged the line's grip, as an offset from the midpoint between its two ends. */
 /** How a line is drawn; a curve when left out. `step` turns at right angles. */
@@ -39,7 +39,7 @@ type Step = { id: string; kind?: Kind; title: string; prompt: string; x: number;
 type Link = EdgeLayout & { source: string; target: string; branch?: Branch; back?: boolean; maxLoops?: number };
 /** A coloured rectangle drawn behind the nodes to group them visually; it takes no part in the order. */
 /** A `locked` block holds the nodes on it: they move with it and cannot be picked one by one. */
-type Block = { id: string; title: string; color: string; x: number; y: number; width: number; height: number; locked?: boolean };
+type Block = { id: string; title: string; color: string; x: number; y: number; width: number; height: number; members?: string[]; locked?: boolean };
 /** `serial` is the highest number ever given out in a `T-n` id, so a deleted step's id is never handed to another. */
 export type AgentKind = "claude" | "codex" | "pi";
 export type Workspace = { directory?: string; agent?: AgentKind; sessionId?: string };
@@ -57,6 +57,7 @@ export function toDag(nodes: DagNode[], edges: DagEdge[]): Dag {
   const blocks = nodes.filter((node) => node.type === "block").map((node) => ({
     id: node.id, title: node.data.label, color: node.data.color ?? defaultBlockColor, ...node.position,
     width: node.width ?? node.measured?.width ?? 0, height: node.height ?? node.measured?.height ?? 0,
+    members: node.data.members?.filter(id => nodes.some(member => member.id === id)),
     locked: node.data.locked || undefined,
   }));
   return {
@@ -92,13 +93,14 @@ export function renameNode(dag: Dag, from: string, to: string): Dag | null {
   const moved = (id: string) => id === from ? to : id;
   return {
     ...dag,
+    blocks: dag.blocks?.map(block => ({ ...block, members: block.members?.map(moved) })),
     nodes: dag.nodes.map((node) => ({ ...node, id: moved(node.id) })),
     edges: dag.edges.map((edge) => ({ ...edge, source: moved(edge.source), target: moved(edge.target) })),
   };
 }
 
 export function fromDag(dag: Dag): { nodes: DagNode[]; edges: DagEdge[] } {
-  const locked = (dag.blocks ?? []).filter((block) => block.locked);
+  const locked = (dag.blocks ?? []).filter((block) => block.locked && !block.members?.length);
   return {
     nodes: [...(dag.blocks ?? []).map((block): DagNode => ({
       id: block.id,
@@ -107,7 +109,7 @@ export function fromDag(dag: Dag): { nodes: DagNode[]; edges: DagEdge[] } {
       width: block.width,
       height: block.height,
       zIndex: -1,
-      data: { label: block.title, prompt: "", color: block.color, locked: block.locked },
+      data: { label: block.title, prompt: "", color: block.color, locked: block.locked, members: block.members },
     })), ...dag.nodes.map((node): DagNode => ({
       id: node.id,
       type: node.kind ?? "task",
