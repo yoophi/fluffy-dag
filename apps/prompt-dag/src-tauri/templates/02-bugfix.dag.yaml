@@ -45,3 +45,12 @@ edges:
   target: fix
 - source: fix
   target: regress
+blocks:
+- id: repair
+  title: 재현 성공 후 수정
+  color: "#87BBA2"
+  x: 476
+  "y": -20
+  width: 680
+  height: 122
+  members: [diagnose, fix, regress]

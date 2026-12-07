@@ -20,14 +20,31 @@ nodes:
 - id: risky
   kind: condition
   title: 위험한 변경인가?
-  prompt: 인증, 결제, 데이터 삭제, 마이그레이션에 닿는지 판단한다.
+  prompt: 인증, 결제, 데이터 삭제, 마이그레이션에 닿는 파일을 목록으로 적고, 하나 이상이면 정밀 리뷰로 진행한다.
   x: 500
   "y": 0
 - id: deep
-  title: 정밀 리뷰
-  prompt: 경계 조건, 실패 경로, 되돌리기 방법을 줄 단위로 확인한다.
+  kind: subdag
+  title: 위험 파일 정밀 리뷰
+  each: 위험한 변경이 있는 파일
   x: 760
-  "y": -60
+  "y": -90
+  dag:
+    version: 2
+    nodes:
+    - id: inspect
+      title: 실패 경로 검토
+      prompt: 이 파일의 변경 줄과 호출부에서 경계 조건과 실패 경로를 확인한다.
+      x: 0
+      "y": 0
+    - id: record
+      title: 복구 방법과 근거 기록
+      prompt: 실패 시 되돌리는 방법을 확인하고 발견 사항에 파일·줄 번호와 심각도를 기록한다.
+      x: 190
+      "y": 0
+    edges:
+    - source: inspect
+      target: record
 - id: quick
   title: 빠른 리뷰
   prompt: 컨벤션과 가독성 위주로 확인한다.
@@ -36,7 +53,7 @@ nodes:
 - id: summary
   title: 리뷰 요약
   prompt: 발견한 문제를 심각도 순으로 정리하고 승인 여부를 밝힌다.
-  x: 1020
+  x: 1260
   "y": 28
 edges:
 - source: read

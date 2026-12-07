@@ -57,3 +57,12 @@ edges:
   shape: step
 - source: merge
   target: wrap
+blocks:
+- id: review-cycle
+  title: PR 갱신·머지 판단
+  color: "#79A9CF"
+  x: 216
+  "y": -48
+  width: 960
+  height: 180
+  members: [push, pr, checks, mergeable]

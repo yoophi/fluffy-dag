@@ -46,3 +46,12 @@ edges:
   target: synthesize
 - source: synthesize
   target: answer
+blocks:
+- id: sources
+  title: 병렬 조사
+  color: "#79A9CF"
+  x: 236
+  "y": -48
+  width: 200
+  height: 354
+  members: [code, docs, history]

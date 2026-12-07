@@ -546,6 +546,9 @@ export const starter: Dag = {
     { id: "verify", title: "검증", prompt: "타입 검사, 테스트, 빌드를 실행하고 실패하면 원인을 고친다.", x: 720, y: 80 },
     { id: "report", title: "결과 보고", prompt: "바꾼 것, 확인한 것, 확인하지 못한 것과 남은 위험을 짧게 보고한다.", x: 960, y: 80 },
   ],
+  blocks: [
+    { id: "delivery", title: "병렬 구현·테스트", color: "#87BBA2", x: 456, y: -48, width: 200, height: 274, members: ["implement", "test"] },
+  ],
   edges: [
     { source: "analyze", target: "design" },
     { source: "design", target: "implement" },

@@ -44,3 +44,12 @@ edges:
   target: verify
 - source: verify
   target: report
+blocks:
+- id: delivery
+  title: 병렬 구현·테스트
+  color: "#87BBA2"
+  x: 456
+  "y": -48
+  width: 200
+  height: 274
+  members: [implement, test]

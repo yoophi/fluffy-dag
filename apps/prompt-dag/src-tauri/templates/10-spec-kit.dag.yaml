@@ -71,10 +71,32 @@ nodes:
   prompt: 수렴 점검이 새 작업을 하나도 추가하지 않았고 `tasks.md`의 모든 작업이 `[X]`인지 판단한다.
   x: 2540
   "y": 0
+- id: story-review
+  kind: subdag
+  title: 스토리별 완료 점검
+  each: spec.md의 사용자 스토리
+  x: 2800
+  "y": 32
+  dag:
+    version: 2
+    nodes:
+    - id: evidence
+      title: 성공 기준 대조
+      prompt: 이 스토리의 구현과 검증 결과를 성공 기준별로 대조하고 근거를 적는다.
+      x: 0
+      "y": 0
+    - id: gaps
+      title: 미확인 항목 기록
+      prompt: 이 스토리에서 확인하지 못한 기준과 남은 위험을 기록한다.
+      x: 190
+      "y": 0
+    edges:
+    - source: evidence
+      target: gaps
 - id: report
   title: 완료 보고
-  prompt: 사용자 스토리별로 구현한 것과 확인한 성공 기준, 확인하지 못한 것, 남은 위험을 보고한다. 필요하면 `/speckit.taskstoissues`로 남은 작업을 GitHub 이슈로 옮긴다.
-  x: 2800
+  prompt: 스토리별 점검 결과를 모아 구현한 내용, 검증 근거, 미확인 항목과 남은 위험을 보고한다. 필요하면 `/speckit.taskstoissues`로 남은 작업을 GitHub 이슈로 옮긴다.
+  x: 3300
   "y": 32
 edges:
 - source: constitution
@@ -130,7 +152,7 @@ edges:
 - source: converge
   target: done-gate
 - source: done-gate
-  target: report
+  target: story-review
   branch: then
 - source: done-gate
   target: implement
@@ -138,3 +160,5 @@ edges:
   back: true
   maxLoops: 3
   shape: step
+- source: story-review
+  target: report
