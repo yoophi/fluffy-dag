@@ -17,11 +17,11 @@ importers:
         specifier: ^12
         version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@yoophi/app-kit-react':
-        specifier: file:../../vendor/app-kit/yoophi-app-kit-react-0.1.0.tgz
-        version: file:vendor/app-kit/yoophi-app-kit-react-0.1.0.tgz(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz)(react@19.3.1)
+        specifier: file:../../vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz
+        version: file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz)(react@19.3.1)
       '@yoophi/app-kit-tokens':
-        specifier: file:../../vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz
-        version: file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz
+        specifier: file:../../vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz
+        version: file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz
       '@yoophi/ui':
         specifier: workspace:*
         version: link:../../vendor/agentic-workspace/packages/ui
@@ -1647,16 +1647,16 @@ packages:
   '@xyflow/system@0.0.84':
     resolution: {integrity: sha512-96zfGFjH3oZ3T0MRdH4gJ0SlXuCIxbBuHVevZ4xry5UTxqjzjt010+LRdholgepq7jhrcaz1JNtzrETscwnkEA==}
 
-  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-0.1.0.tgz':
-    resolution: {integrity: sha512-vRoousE7LKlDbOo1qQQ83swMg4VpkGEcaiZeNXObcz7QBqs2vALcGH/HV6vDPgfa5/oyjtH8OCc3r9MrEwjR/A==, tarball: file:vendor/app-kit/yoophi-app-kit-react-0.1.0.tgz}
-    version: 0.1.0
+  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz':
+    resolution: {integrity: sha512-BRn3Cap/aLMobPH7D9tU4BZmQ8tsGNjYhkd0eJfu4wI1GRNc93ChOW8Ubf9CL0vG2QMMh3Nu0TMpBRJoV9FaiQ==, tarball: file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz}
+    version: 2026.12.0
     peerDependencies:
-      '@yoophi/app-kit-tokens': 0.1.0
+      '@yoophi/app-kit-tokens': 2026.12.0
       react: ^19.0.0
 
-  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz':
-    resolution: {integrity: sha512-7T/CwjQ32Tm5usuNV69VP2NiT0NxKt+0x3E+JEzUTD4Qyb9nSC/IbwnDsWHiR7lXBziV4nsQxNeBVx2z7/HG7Q==, tarball: file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz}
-    version: 0.1.0
+  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz':
+    resolution: {integrity: sha512-UrpExHprQEME3hl2S5QbO+ErNQfZBH0NPl/PWGO2XYfpVslKdrL7iwRQ6azMA1uFPFq1Nlm0Ld2OwtUIT4KyTQ==, tarball: file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz}
+    version: 2026.12.0
 
   ajv-formats@2.1.1:
     resolution: {integrity: sha512-Wx0Kx52hxE7C18hkMEggYlEifqWZtYaRgouJor+WMdPnQyEK13vgEWyVNup7SoeeoLMsr4kf5h6dOW11I15MUA==}
@@ -4450,12 +4450,12 @@ snapshots:
       d3-selection: 3.0.1
       d3-zoom: 3.0.1
 
-  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-0.1.0.tgz(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz)(react@19.3.1)':
+  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz)(react@19.3.1)':
     dependencies:
-      '@yoophi/app-kit-tokens': file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz
+      '@yoophi/app-kit-tokens': file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz
       react: 19.3.1
 
-  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-0.1.0.tgz': {}
+  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz': {}
 
   ajv-formats@2.1.1(ajv@8.20.0):
     optionalDependencies:
