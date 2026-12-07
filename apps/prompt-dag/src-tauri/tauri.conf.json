@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PromptDAG",
-  "version": "0.1.0",
+  "version": "2026.12.0",
   "identifier": "com.yoophi.prompt-dag",
   "build": {
     "beforeDevCommand": "pnpm dev",

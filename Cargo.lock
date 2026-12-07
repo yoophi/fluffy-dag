@@ -2610,7 +2610,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-dag"
-version = "0.1.0"
+version = "2026.12.0"
 dependencies = [
  "axum",
  "base64 0.21.7",
