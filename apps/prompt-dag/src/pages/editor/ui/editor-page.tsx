@@ -15,8 +15,13 @@ import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, Corne
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
+import { useDocumentAgent } from "../../../features/agent-chat";
+import { AgentBar } from "./agent-bar";
+import { AgentChat } from "./agent-chat";
 import { CanvasControls } from "./canvas-controls";
+import { SettingsDialog } from "./settings-dialog";
 import "./editor-page.css";
+import "./agent.css";
 
 const controlKeys: Record<string, string> = { "+": "zoomin", "=": "zoomin", "-": "zoomout", f: "fitview", l: "interactive" };
 const edgeOptions = { markerEnd: { type: MarkerType.ArrowClosed } };
@@ -55,6 +60,11 @@ const edgeShapes = [
 
 export function EditorPage() {
   const editor = useEditor();
+  const agent = useDocumentAgent(editor.dag.documentId ?? "", editor.path);
+  const [settings, setSettings] = useState(false);
+  // the nodes selected on the canvas go along with the next message to the agent
+  const mentions = useMemo(() => editor.nodes.filter((node) => node.selected && node.type !== "block")
+    .map((node) => ({ id: node.id, title: node.data.label })), [editor.nodes]);
   const canvas = useRef<HTMLElement>(null);
   const { fitBounds, screenToFlowPosition } = useReactFlow();
   // the title being typed; it reaches the document on Enter or blur, so a half-typed title is never synced
@@ -129,6 +139,11 @@ export function EditorPage() {
 
   function onKeyboard(event: KeyboardEvent) {
     if (event.isComposing || editor.pending) return;
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key === ",") {
+      event.preventDefault();
+      setSettings(true);
+      return;
+    }
     if (event.key === "Escape") {
       setMenu(null);
       editor.selectAll(false);
@@ -397,6 +412,7 @@ export function EditorPage() {
           </SubdagsExpanded.Provider>
           </HoveredNode.Provider>
           </CanvasRun.Provider>
+          <AgentChat agent={agent} selected={mentions} />
           {menu && (!editor.locked || (menuNode && showsProgress(menuNode.type))) && (
             <div
               className="editor-menu"
@@ -656,9 +672,11 @@ export function EditorPage() {
             <pre tabIndex={0}>{editor.prompts[format]}</pre>
           </section>
           )}
+          <AgentBar agent={agent} openSettings={() => setSettings(true)} />
         </aside>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <SettingsDialog open={settings} close={() => setSettings(false)} agent={agent} />
     </main>
   );
 }

@@ -1,3 +1,4 @@
+pub mod agent;
 pub mod mcp_http;
 
 use crate::{

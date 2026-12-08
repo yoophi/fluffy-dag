@@ -1,0 +1,86 @@
+.agent-models { display: grid; gap: 12px; }
+.agent-models fieldset { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.agent-models legend { margin-bottom: 6px; color: var(--muted-foreground); font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.agent-models label { position: relative; display: inline-flex; }
+.agent-models input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.agent-models span { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 13px; }
+.agent-models label:hover span { border-color: var(--input); }
+.agent-models input:checked + span { border-color: var(--primary); background: var(--secondary); font-weight: 650; }
+.agent-models input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+.agent-models-empty { color: var(--muted-foreground); font-size: 13px; }
+
+.settings-dialog {
+  width: min(600px, calc(100vw - 48px)); max-height: calc(100dvh - 96px); margin: auto; padding: 18px 20px 20px; overflow: auto;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--foreground);
+  box-shadow: 0 18px 60px #24342b40; font-family: var(--app-font);
+}
+.settings-dialog::backdrop { background: #223a3433; }
+.settings-dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.settings-dialog h2 { font-size: 16px; font-weight: 650; }
+.settings-dialog header button { padding: 4px; border-radius: 5px; color: var(--muted-foreground); cursor: pointer; }
+.settings-dialog header button:hover { background: var(--muted); color: var(--foreground); }
+.settings-dialog h3 { font-size: 14px; font-weight: 650; }
+.settings-dialog section > p { margin: 2px 0 12px; color: var(--muted-foreground); font-size: 12px; }
+
+/* The sidebar's tab panel takes the free height; the agent bar stays at the bottom edge. */
+.editor-side > [role="tabpanel"] { flex: 1 1 0; }
+.agent-bar { position: relative; flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--sidebar); font-size: 12px; }
+.agent-bar-model { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 6px; font-weight: 650; cursor: pointer; }
+.agent-bar-model:hover:not(:disabled) { background: var(--secondary); }
+.agent-bar-model:disabled { opacity: .55; cursor: default; }
+.agent-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-bar-state { margin-left: auto; min-width: 0; flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
+.agent-bar-context, .agent-bar-usage { flex: none; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.agent-bar-usage { display: inline-flex; align-items: center; gap: 4px; }
+.agent-bar-account { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); font-size: 11px; font-weight: 650; }
+.agent-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+.agent-dot[data-tone="off"] { background: var(--muted-foreground); }
+.agent-dot[data-tone="busy"] { background: var(--warning); }
+
+/* The sidebar is on the right, so the menu opens from the window's bottom-right corner. */
+.agent-menu {
+  inset: auto 8px 44px auto; width: 280px; max-height: min(70dvh, 560px); margin: 0; padding: 8px; overflow: auto;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--foreground);
+  box-shadow: 0 10px 34px #24342b33; font-family: var(--app-font); font-size: 13px;
+}
+.agent-menu h3 { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 4px; color: var(--muted-foreground); font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.agent-menu h3 .agent-bar-usage { letter-spacing: 0; }
+.agent-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: start; cursor: pointer; }
+.agent-menu button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.agent-menu button:hover { background: var(--muted); }
+.agent-menu button[aria-checked="true"] { background: var(--secondary); font-weight: 650; }
+.agent-menu-settings { margin-top: 6px; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; }
+.agent-menu kbd { color: var(--muted-foreground); font: inherit; }
+.agent-menu .agent-menu-account, .agent-menu .agent-menu-usage { margin: 0; padding: 0 8px 2px; color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
+.agent-menu .agent-menu-account { padding-top: 4px; }
+
+/* Sits above the canvas zoom control in the bottom-right corner. */
+.editor-canvas { position: relative; }
+.agent-chat { position: absolute; right: 25px; bottom: 78px; z-index: 6; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100% - 50px)); font-size: 13px; }
+.agent-thread, .agent-input { border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 6px 22px #24342b24; }
+.agent-thread { display: flex; flex-direction: column; gap: 8px; max-height: min(46dvh, 420px); padding: 10px 12px; overflow: auto; }
+.agent-thread p { margin: 0; }
+.agent-message-agent { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.agent-message-user { align-self: flex-end; max-width: 88%; padding: 6px 10px; border-radius: 10px; background: var(--secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-message-user[data-pending="true"] { opacity: .6; }
+.agent-thread-note { color: var(--muted-foreground); font-size: 12px; }
+.agent-permission { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.agent-permission div { display: flex; flex-wrap: wrap; gap: 6px; }
+.agent-permission button { padding: 3px 9px; border: 1px solid var(--input); border-radius: 6px; cursor: pointer; }
+.agent-permission button:hover:not(:disabled) { background: var(--secondary); }
+.agent-permission button:disabled { opacity: .5; }
+.agent-chat-error { margin: 0; padding: 6px 10px; border-radius: 8px; color: var(--destructive); background: color-mix(in srgb, var(--destructive) 8%, var(--card)); font-size: 12px; overflow-wrap: anywhere; }
+.agent-input { display: flex; align-items: flex-end; gap: 4px; padding: 6px; }
+.agent-input textarea { flex: 1; align-self: stretch; min-width: 0; max-height: 120px; padding: 4px 6px; border: 0; background: transparent; color: var(--foreground); font: inherit; resize: none; field-sizing: content; outline: none; }
+.agent-input button { flex: none; padding: 5px; border-radius: 7px; color: var(--muted-foreground); cursor: pointer; }
+.agent-input button:hover:not(:disabled) { background: var(--muted); }
+.agent-input:focus-within { border-color: var(--ring); }
+.agent-input .agent-send { border-radius: 50%; background: var(--primary); color: var(--primary-foreground); }
+.agent-input .agent-send:hover:not(:disabled) { background: var(--primary); opacity: .88; }
+.agent-input .agent-send:disabled { opacity: .4; cursor: default; }
+.agent-input-field { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.agent-mentions { display: flex; flex-wrap: wrap; gap: 3px; max-width: 100%; }
+.agent-mention { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 4px 1px 6px; border-radius: 6px; background: var(--secondary); color: var(--primary); font-size: 12px; font-weight: 650; }
+.agent-mention > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-input .agent-mention button { padding: 2px; border-radius: 4px; color: inherit; }
+.agent-message-user .agent-mention { display: flex; width: fit-content; margin-bottom: 3px; padding-right: 6px; background: var(--card); white-space: normal; overflow-wrap: anywhere; }

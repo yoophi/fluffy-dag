@@ -141,6 +141,11 @@ fn main() {
                 window
                     .state::<Arc<DocumentWindows>>()
                     .remove(window.label());
+                let app = window.app_handle().clone();
+                let label = window.label().to_owned();
+                tauri::async_runtime::spawn(async move {
+                    app.state::<inbound::agent::Desktop>().retire(&label).await;
+                });
             }
         })
         .setup(|app| {
@@ -153,6 +158,8 @@ fn main() {
             let address = std::env::var("PROMPT_DAG_MCP_ADDR").unwrap_or_else(|_| MCP_ADDR.into());
             let listener = std::net::TcpListener::bind(address)?;
             listener.set_nonblocking(true)?;
+            app.manage(inbound::agent::McpAddress(listener.local_addr()?));
+            app.manage(inbound::agent::Desktop::new(app.handle())?);
             open_document_window(app.handle())?;
             tauri::async_runtime::spawn(async move {
                 let listener = tokio::net::TcpListener::from_std(listener).unwrap();
@@ -168,16 +175,21 @@ fn main() {
             inbound::switch_dag,
             inbound::get_run_state,
             inbound::set_run_mode,
-            inbound::templates
+            inbound::templates,
+            inbound::agent::agent_connection,
+            inbound::agent::mcp_url
         ])
         .build(tauri::generate_context!())
         .expect("failed to build PromptDAG")
-        .run(|_app, _event| {
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                tauri::async_runtime::block_on(app.state::<inbound::agent::Desktop>().shutdown());
+            }
             // macOS apps outlive their last window, so close_all_windows leaves the MCP endpoint and menu up
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::ExitRequested {
                 code: None, api, ..
-            } = _event
+            } = event
             {
                 api.prevent_exit();
             }

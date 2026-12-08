@@ -9,7 +9,7 @@ use crate::{
 use std::{
     fs::File,
     io::{BufWriter, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 use tauri::{AppHandle, Emitter};
 
@@ -154,6 +154,23 @@ impl DocumentStore for FileStore {
                 .map_err(|error| format!("Could not replace the save file: {error}"))?;
             Ok(())
         }))
+    }
+}
+
+/// The Agentic Workbench server that runs the agents: one built in the submodule, else the installed app's.
+pub fn server_executable() -> std::path::PathBuf {
+    let discovered = workbench_desktop_client::discover_server_executable(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../vendor/agentic-workspace/target"),
+    );
+    if discovered.is_file() || std::env::var_os("AW_WORKBENCH_SERVER_PATH").is_some() {
+        return discovered;
+    }
+    let installed =
+        Path::new("/Applications/Agentic Workbench.app/Contents/MacOS/agentic-workbench-server");
+    if installed.is_file() {
+        installed.into()
+    } else {
+        discovered
     }
 }
 
