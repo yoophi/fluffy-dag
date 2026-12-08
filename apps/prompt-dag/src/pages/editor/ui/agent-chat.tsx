@@ -49,6 +49,7 @@ export function AgentChat({ agent, selected }: { agent: Agent; selected: readonl
         <div className="agent-thread" ref={thread} role="log" aria-live="polite">
           {session.historyIncomplete && <p className="agent-thread-note">일부 대화 기록을 가져오지 못했습니다.</p>}
           {agent.mcpUnavailable && <p className="agent-thread-note">이 에이전트는 DAG를 고칠 수 없습니다.</p>}
+          {agent.resumeFailure && <p className="agent-thread-note" title={agent.resumeFailure}>이전 대화를 이어가지 못해 새 대화로 시작했습니다.</p>}
           {rows.map(row => row.role === "user"
             ? <UserMessage key={row.key} sent={row.text} />
             : <p key={row.key} className="agent-message-agent">{row.text}</p>)}
