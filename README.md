@@ -158,6 +158,16 @@ claude mcp add --transport http prompt-dag http://127.0.0.1:7438/mcp
 
 브라우저 페이지가 쓰지 못하도록 `Origin` 헤더가 붙은 요청은 거부한다.
 
+## 에이전트와 대화
+
+캔버스 왼쪽 아래 입력창에서 코딩 에이전트(Claude, Codex 등)에게 계획에 대해 묻거나 편집을 맡길 수 있다. Enter로 보내고 Shift+Enter로 줄을 바꾼다.
+
+- 에이전트는 [Agentic Workbench](https://github.com/yoophi/agentic-workspace) 서버가 ACP로 실행한다. 앱은 서버를 `AW_WORKBENCH_SERVER_PATH`, 앱 실행 파일 옆, `vendor/agentic-workspace/target`, 설치된 Agentic Workbench 앱 순서로 찾는다. 개발 중에는 `cargo gc build --manifest-path vendor/agentic-workspace/Cargo.toml -p agentic-workbench-server`로 빌드해 둔다.
+- 모델은 오른쪽 사이드바 아래 버튼이나 설정(⌘,)에서 고른다. 같은 자리에 요금제 사용량과 계정이 보인다. 모델을 바꾸면 다음 메시지부터 적용된다.
+- 문서 창마다 세션이 하나다. 연결은 문서 고유번호(`documentId`)로 기억하므로 저장하지 않은 문서도, 옮기거나 이름을 바꾼 파일도 다시 열면 이전 대화를 이어 간다.
+- 세션에는 이 앱의 MCP 서버가 연결되고, 그 도구는 묻지 않고 허용된다. 다른 도구의 권한 요청은 대화에 버튼으로 나타난다.
+- 선택한 노드는 입력창에 첨부되어 메시지 앞에 `@node#<id> "<제목>"` 줄로 함께 전송된다. 여러 노드를 선택하면 줄도 여러 개다.
+
 ## 문서 형식
 
 기본은 YAML(`.dag.yaml`)이고, 파일 이름이 `.json`이면 같은 구조를 JSON으로 읽고 쓴다.
