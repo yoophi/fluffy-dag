@@ -141,11 +141,9 @@ fn main() {
                 window
                     .state::<Arc<DocumentWindows>>()
                     .remove(window.label());
-                let app = window.app_handle().clone();
-                let label = window.label().to_owned();
-                tauri::async_runtime::spawn(async move {
-                    app.state::<inbound::agent::Desktop>().retire(&label).await;
-                });
+                window
+                    .state::<inbound::agent::Desktop>()
+                    .retire(window.label());
             }
         })
         .setup(|app| {

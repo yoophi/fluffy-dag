@@ -1,7 +1,10 @@
 //! Connection to the Agentic Workbench server, which runs the ACP agents.
 
 use crate::infrastructure::server_executable;
-use std::sync::Arc;
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use workbench_desktop_client::{
     DesktopConnection, DesktopConnectionConfig, WindowConnection, WindowIdentity, EXIT_FLUSH_LIMIT,
@@ -11,6 +14,8 @@ pub struct Desktop {
     server: Arc<DesktopConnection>,
     /// Window labels are never reused within one app run, so one incarnation per run is enough.
     incarnation: String,
+    /// Windows that asked for a connection and have not been retired yet.
+    connected: Mutex<HashSet<String>>,
 }
 
 impl Desktop {
@@ -24,6 +29,7 @@ impl Desktop {
                 shutdown_limit: EXIT_FLUSH_LIMIT,
             }),
             incarnation: uuid::Uuid::new_v4().to_string(),
+            connected: Mutex::default(),
         })
     }
 
@@ -35,15 +41,21 @@ impl Desktop {
         }
     }
 
-    /// Closes the window's bench, which ends its agent session.
-    pub async fn retire(&self, label: &str) {
-        let _ = self
-            .server
-            .retire_window(self.identity(label, "tauri://localhost"), true)
-            .await;
+    /// Closes the window's bench, which ends its agent session. `shutdown` waits for it.
+    pub fn retire(&self, label: &str) {
+        if self.connected.lock().unwrap().remove(label) {
+            self.server
+                .retire_window_detached(label.to_owned(), self.incarnation.clone(), true);
+        }
     }
 
+    /// Quitting does not destroy the windows first, so their sessions are ended here. A session left
+    /// running keeps its conversation locked, and the next launch could not continue it.
     pub async fn shutdown(&self) {
+        let open: Vec<String> = self.connected.lock().unwrap().iter().cloned().collect();
+        for label in open {
+            self.retire(&label);
+        }
         self.server.shutdown().await;
     }
 }
@@ -63,6 +75,11 @@ pub async fn agent_connection(
         }
         _ => return Err("This window cannot connect to the agent server.".into()),
     };
+    state
+        .connected
+        .lock()
+        .unwrap()
+        .insert(window.label().to_owned());
     state
         .server
         .window_connection(state.identity(window.label(), origin))
