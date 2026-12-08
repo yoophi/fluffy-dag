@@ -54,9 +54,9 @@
 .agent-menu .agent-menu-account, .agent-menu .agent-menu-usage { margin: 0; padding: 0 8px 2px; color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
 .agent-menu .agent-menu-account { padding-top: 4px; }
 
-/* Sits above the canvas zoom control in the bottom-right corner. */
+/* Sits above the run toggle in the bottom-left corner, clear of the notices that pop up at the window's bottom centre. */
 .editor-canvas { position: relative; }
-.agent-chat { position: absolute; right: 25px; bottom: 78px; z-index: 6; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100% - 50px)); font-size: 13px; }
+.agent-chat { position: absolute; left: 15px; bottom: 64px; z-index: 6; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100% - 50px)); font-size: 13px; }
 .agent-thread, .agent-input { border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 6px 22px #24342b24; }
 .agent-thread { display: flex; flex-direction: column; gap: 8px; max-height: min(46dvh, 420px); padding: 10px 12px; overflow: auto; }
 .agent-thread p { margin: 0; }
