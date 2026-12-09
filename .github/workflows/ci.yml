@@ -52,7 +52,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run strict Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo gc clippy --workspace --all-targets -- -D warnings
 
       - name: Test frontend and Rust workspace
         run: pnpm test
