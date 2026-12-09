@@ -6,6 +6,6 @@
     "dev": "pnpm --filter @yoophi/prompt-dag tauri:dev",
     "build": "pnpm --filter @yoophi/prompt-dag build",
     "check-types": "pnpm --filter @yoophi/prompt-dag check-types",
-    "test": "pnpm --filter @yoophi/prompt-dag test && cargo test --locked --workspace"
+    "test": "pnpm --filter @yoophi/prompt-dag test && cargo gc test --locked --workspace"
   }
 }
