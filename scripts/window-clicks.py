@@ -1,11 +1,9 @@
 """Linux WebDriver round trip through the actual Tauri editor and YAML store."""
 import json
 import os
-import socket
 import subprocess
 import tempfile
 import urllib.request
-from contextlib import closing
 from pathlib import Path
 
 from selenium import webdriver
@@ -156,9 +154,9 @@ def exercise_run(driver, url):
 
 def driver_ready(_):
     try:
-        with closing(socket.create_connection(("127.0.0.1", 4444), timeout=1)):
-            return True
-    except OSError:
+        with urllib.request.urlopen("http://127.0.0.1:4444/status", timeout=1) as response:
+            return json.load(response)["value"]["ready"]
+    except (OSError, ValueError, KeyError):
         return False
 
 
