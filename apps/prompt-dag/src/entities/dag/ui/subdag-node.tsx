@@ -100,7 +100,7 @@ function Inside({ dag }: { dag: Dag }) {
         <span
           key={node.id}
           data-kind={node.kind ?? "task"}
-          style={{ left: node.x - left, top: node.y - top, width: boxWidth, height: boxHeight }}
+          style={{ left: node.x - left, top: node.y - top, width: boxWidth, height: boxHeight, backgroundColor: node.color }}
         >
           {node.title}
         </span>
