@@ -143,6 +143,9 @@ pub struct Edge {
     /// Where the user dragged the line, as an (x, y) offset from the midpoint of its ends.
     pub bend: Option<(f64, f64)>,
     pub shape: Shape,
+    pub stroke_width: Option<f64>,
+    pub stroke_style: Option<StrokeStyle>,
+    pub arrow_size: Option<f64>,
     pub source_slot: Option<i8>,
     pub target_slot: Option<i8>,
     pub source_side: Option<Side>,
@@ -335,6 +338,13 @@ impl Dag {
         let mut seen = HashSet::new();
         let mut outgoing = HashMap::<&str, Vec<&str>>::new();
         for edge in &self.edges {
+            if [edge.stroke_width, edge.arrow_size]
+                .into_iter()
+                .flatten()
+                .any(|size| !size.is_finite() || size <= 0.0)
+            {
+                return Err("Line width and arrow size must be positive finite numbers.");
+            }
             for (side, slot) in [
                 (edge.source_side, edge.source_slot),
                 (edge.target_side, edge.target_slot),

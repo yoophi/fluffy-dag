@@ -123,8 +123,14 @@ export function EditorPage() {
   const [tab, setTab] = useState<"inspector" | "prompt">("inspector");
   const [format, setFormat] = useState<PromptFormat>("markdown");
   // picking something on the canvas brings its inspector forward
+  const selectedEdge = editor.selected ? undefined : editor.edges.find(edge => edge.selected && edge.className !== "ghost-edge");
+  const canvasEdges = useMemo(() => editor.edges.map(edge => {
+    if (!edge.data?.arrowSize && !edge.data?.strokeWidth) return edge;
+    const size = edge.data.arrowSize ?? 12.5;
+    return { ...edge, markerEnd: { type: MarkerType.ArrowClosed, markerUnits: "userSpaceOnUse", width: size, height: size } };
+  }), [editor.edges]);
   const selectedId = editor.selected?.id;
-  useEffect(() => { if (selectedId) setTab("inspector"); }, [selectedId]);
+  useEffect(() => { if (selectedId || selectedEdge) setTab("inspector"); }, [selectedId, selectedEdge?.id]);
   const [subdagsExpanded, setSubdagsExpanded] = useState(false);
   // the node under the pointer, with the nodes one line away: they and the lines between are drawn bolder
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -308,7 +314,7 @@ export function EditorPage() {
           <ReactFlow
             key={editor.documentKey}
             nodes={editor.nodes}
-            edges={editor.edges}
+            edges={canvasEdges}
             onNodesChange={editor.onNodesChange}
             onBeforeDelete={editor.onBeforeDelete}
             onEdgesChange={editor.onEdgesChange}
@@ -476,7 +482,7 @@ export function EditorPage() {
                   role="menuitemradio"
                   aria-checked={menuShape === shape}
                   autoFocus={menuShape === shape}
-                  onClick={() => editor.setEdgeShape(menu.edge!, shape)}
+                  onClick={() => editor.setEdgeStyle(menu.edge!, { shape })}
                 >
                   <Icon size={15} /> {label}
                 </button>
@@ -514,7 +520,41 @@ export function EditorPage() {
             <Button variant="ghost" type="button" role="tab" aria-selected={tab === "inspector"} onClick={() => setTab("inspector")}>인스펙터</Button>
             <Button variant="ghost" type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}>실행 프롬프트</Button>
           </div>
-          {tab === "inspector" && (
+          {tab === "inspector" && selectedEdge && (
+            <InspectorSection role="tabpanel" aria-label="선택한 연결선">
+              <h2>선택한 연결선</h2>
+              <p>{selectedEdge.source} → {selectedEdge.target}</p>
+              <label>경로 모양
+                <select disabled={editor.locked} value={selectedEdge.data?.shape ?? "curve"} onChange={event => {
+                  const shape = edgeShapes.find(([shape]) => shape === event.target.value)?.[0];
+                  editor.setEdgeStyle(selectedEdge.id, { shape });
+                }}>
+                  {edgeShapes.map(([shape, label]) => <option key={label} value={shape ?? "curve"}>{label}</option>)}
+                </select>
+              </label>
+              <label>선 종류
+                <select disabled={editor.locked} value={selectedEdge.data?.strokeStyle ?? (selectedEdge.animated ? "dashed" : "solid")}
+                  onChange={event => editor.setEdgeStyle(selectedEdge.id, { strokeStyle: event.target.value === "dashed" ? "dashed" : "solid" })}>
+                  <option value="solid">실선</option><option value="dashed">점선</option>
+                </select>
+              </label>
+              {(["strokeWidth", "arrowSize"] as const).map(field => {
+                const value = selectedEdge.data?.[field];
+                return <label key={field}>{field === "strokeWidth" ? "선 두께" : "화살표 크기"} (px)
+                  <Input key={selectedEdge.id + String(value)} type="number" step="any" min="0" disabled={editor.locked}
+                    defaultValue={value ?? ""} placeholder={field === "strokeWidth" ? "기본 두께" : "기본 크기"}
+                    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                    onBlur={event => {
+                      const el = event.currentTarget;
+                      if (el.value === "" && !el.validity.badInput) editor.setEdgeStyle(selectedEdge.id, { [field]: undefined });
+                      else if (Number.isFinite(el.valueAsNumber) && el.valueAsNumber > 0) editor.setEdgeStyle(selectedEdge.id, { [field]: el.valueAsNumber });
+                      else el.value = value == null ? "" : String(value);
+                    }} />
+                </label>;
+              })}
+            </InspectorSection>
+          )}
+          {tab === "inspector" && !selectedEdge && (
           <InspectorSection role="tabpanel" aria-label="선택한 작업">
             <h2>{{ block: "선택한 배경", subdag: "선택한 서브 DAG", condition: "선택한 조건", context: "선택한 컨텍스트", note: "선택한 노트", text: "선택한 텍스트" }[editor.selected?.type ?? ""] ?? "선택한 작업"}</h2>
             {failure && <p className="run-failure-reason" role="status"><strong>실패 사유</strong>{failure}</p>}

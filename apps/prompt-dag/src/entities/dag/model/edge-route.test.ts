@@ -28,7 +28,7 @@ test("physical ports stay independent from dependency and branch IDs across canv
   expect(connectionPort("else:top")).toEqual({ side: "top", branch: "else" });
   expect(connectionPort("then")).toEqual({ branch: "then" });
   const edge = { source: "c", target: "a", branch: "else", back: true, maxLoops: 3,
-    sourceSide: "top", targetSide: "right", sourceSlot: -1, targetSlot: 1, shape: "step", bend: { x: 12, y: 40 } } as const;
+    sourceSide: "top", targetSide: "right", sourceSlot: -1, targetSlot: 1, strokeWidth: 3, strokeStyle: "dashed", arrowSize: 18, shape: "step", bend: { x: 12, y: 40 } } as const;
   const canvas = fromDag({ version: 2, nodes: [], edges: [edge] });
   expect(toDag(canvas.nodes, canvas.edges).edges).toEqual([edge]);
 });

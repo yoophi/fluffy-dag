@@ -40,13 +40,16 @@ fn guide() -> &'static str {
         .map_or(GUIDE, |(_, body)| body.trim_start())
 }
 
-const ROUTING_FIELDS: [&str; 6] = [
+const EDGE_FIELDS: [&str; 9] = [
     "shape",
     "bend",
     "sourceSide",
     "targetSide",
     "sourceSlot",
     "targetSlot",
+    "strokeStyle",
+    "strokeWidth",
+    "arrowSize",
 ];
 
 fn versioned_edit(name: &str) -> bool {
@@ -209,7 +212,7 @@ fn tools() -> Value {
         },
         {
             "name":"update_edge",
-            "description":"Adjust an existing line without changing its dependency or branch. Specify its two node IDs and one or more routing fields. Omitted fields keep their values.",
+            "description":"Adjust an existing line without changing its dependency or branch. Specify its two node IDs and one or more routing or appearance fields. Omitted fields keep their values.",
             "inputSchema":{"type":"object","required":["source","target"],"additionalProperties":false,
                 "anyOf":[{"required":["shape"]},{"required":["bend"]},{"required":["sourceSide"]},{"required":["targetSide"]},{"required":["sourceSlot"]},{"required":["targetSlot"]}],
                 "properties":{"source":{"type":"string"},"target":{"type":"string"},"shape":shape,"bend":bend,"sourceSide":side,"targetSide":side,"sourceSlot":slot,"targetSlot":slot}}
@@ -264,7 +267,30 @@ fn tools() -> Value {
         }
     ]);
     let list = tools.as_array_mut().unwrap();
+    let line_style = json!({
+        "strokeStyle": {"enum": ["solid", "dashed", null]},
+        "strokeWidth": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "arrowSize": {"type": ["number", "null"], "exclusiveMinimum": 0}
+    });
     for tool in list.iter_mut() {
+        let properties = match tool["name"].as_str() {
+            Some("set_dag") => tool.pointer_mut("/inputSchema/properties/edges/items/properties"),
+            Some("connect" | "update_edge") => tool.pointer_mut("/inputSchema/properties"),
+            _ => None,
+        };
+        if let Some(fields) = properties.and_then(Value::as_object_mut) {
+            fields.extend(line_style.as_object().unwrap().clone());
+        }
+        if tool["name"] == "update_edge" {
+            let alternatives = tool["inputSchema"]["anyOf"].as_array_mut().unwrap();
+            alternatives.extend(
+                line_style
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .map(|key| json!({"required": [key]})),
+            );
+        }
         tool["inputSchema"]["properties"]["window"] = json!({
             "type": "string", "description": "Window ID from list_windows or open_window. Use to identify a window when documentId is unavailable or ambiguous."
         });
@@ -559,11 +585,12 @@ fn document_call(
                 .ok_or("target must be a node ID")?;
             let fields = arguments.as_object().unwrap();
             if fields.keys().any(|key| {
-                !matches!(key.as_str(), "source" | "target")
-                    && !ROUTING_FIELDS.contains(&key.as_str())
-            }) || !ROUTING_FIELDS.iter().any(|key| fields.contains_key(*key))
+                !matches!(key.as_str(), "source" | "target") && !EDGE_FIELDS.contains(&key.as_str())
+            }) || !EDGE_FIELDS.iter().any(|key| fields.contains_key(*key))
             {
-                return Err("Supply routing fields: shape, bend, sourceSide or targetSide.".into());
+                return Err(
+                    "Supply one or more supported edge routing or appearance fields.".into(),
+                );
             }
             let edge = document["edges"]
                 .as_array_mut()
@@ -576,7 +603,7 @@ fn document_call(
                     edge[slot] = Value::Null;
                 }
             }
-            for field in ROUTING_FIELDS {
+            for field in EDGE_FIELDS {
                 if let Some(value) = fields.get(field) {
                     edge[field] = value.clone();
                 }
