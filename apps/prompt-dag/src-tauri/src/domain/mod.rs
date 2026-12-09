@@ -111,6 +111,8 @@ pub struct Node {
     pub style: Option<TextStyle>,
     /// The node's own background, `#rrggbb`.
     pub color: Option<String>,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
     /// A condition turned for a vertical stack: then leaves at the bottom, else on the right.
     pub then_down: bool,
     /// How far the step is.
@@ -252,6 +254,13 @@ impl Dag {
         let mut conditions = HashSet::new();
         let mut notes = HashSet::new();
         for node in &self.nodes {
+            if [node.width, node.height]
+                .into_iter()
+                .flatten()
+                .any(|size| !size.is_finite() || size < 24.0)
+            {
+                return Err("Node dimensions must be finite and at least 24 pixels.");
+            }
             let id = node.id.as_str();
             if node.kind == Kind::Condition {
                 conditions.insert(id);

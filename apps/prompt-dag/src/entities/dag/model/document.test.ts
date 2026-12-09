@@ -371,3 +371,13 @@ test("text nodes are display only: left out of the prompt, their style kept on t
   const back = toDag(fromDag(dag).nodes, fromDag(dag).edges);
   expect(back.nodes.map((step) => step.style)).toEqual(["title", undefined, "caution"]);
 });
+
+test("only explicit node dimensions survive an editor round trip", () => {
+  const view = fromDag({ version: 2, edges: [], nodes: [
+    node("sized", "Sized", { width: 183, height: 76 }), node("auto", "Automatic"),
+  ] });
+  view.nodes[1].measured = { width: 150, height: 40 };
+  const [sized, automatic] = toDag(view.nodes, []).nodes;
+  expect([sized.width, sized.height]).toEqual([183, 76]);
+  expect([automatic.width, automatic.height]).toEqual([undefined, undefined]);
+});

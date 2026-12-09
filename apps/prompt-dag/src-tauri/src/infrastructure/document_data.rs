@@ -105,6 +105,10 @@ struct NodeData {
     style: Option<TextStyleValue>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    height: Option<f64>,
     #[serde(
         rename = "thenDown",
         default,
@@ -211,6 +215,8 @@ impl From<DocumentData> for Dag {
                     each: node.each,
                     style: node.style.map(|style| style.0),
                     color: node.color,
+                    width: node.width,
+                    height: node.height,
                     then_down: node.then_down,
                     status: if node.done { Status::Done } else { node.status },
                 })
@@ -271,6 +277,8 @@ impl From<&Dag> for DocumentData {
                     each: node.each.clone(),
                     style: node.style.map(TextStyleValue),
                     color: node.color.clone(),
+                    width: node.width,
+                    height: node.height,
                     then_down: node.then_down,
                     status: node.status,
                     done: false,

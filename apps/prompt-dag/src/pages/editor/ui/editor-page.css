@@ -296,3 +296,22 @@ p.agent-message-agent { white-space: pre-wrap; }
 .agent-menu-account { padding-top: 4px; }
 /* When the sidebar is narrow the state text gives way before the model name does. */
 .agent-bar-state { flex-shrink: 1000; }
+
+/* React Flow writes explicit dimensions on the outer node during a resize. */
+.react-flow__node[style*="width:"] > :last-child:not(.block-node) { width: 100%; }
+.react-flow__node[style*="height:"] > :last-child:not(.block-node) { height: 100%; }
+.react-flow__node[style*="height:"] :is(p, .condition-node-title),
+.react-flow__node .measure-node-content :is(p, .condition-node-title) { -webkit-line-clamp: unset; }
+.react-flow__node > .measure-node-content {
+  width: max-content !important;
+  max-width: max(360px, 100%);
+  height: auto !important;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.react-flow__node > .measure-node-content.condition-node { padding: 20px 36px; }
+.measure-node-content .condition-node-title { max-width: none; }
+.react-flow__node[style*="width:"] strong, .react-flow__node .measure-node-content strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

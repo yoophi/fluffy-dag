@@ -49,7 +49,9 @@ const frame = { top: 38, left: 39, right: 12, bottom: 10 };
  */
 function Inside({ dag }: { dag: Dag }) {
   const boxes = new Map(dag.nodes.map((node) => {
-    const [width, height] = sizes[node.kind ?? "task"];
+    const [defaultWidth, defaultHeight] = sizes[node.kind ?? "task"];
+    const width = node.width ?? defaultWidth;
+    const height = node.height ?? defaultHeight;
     return [node.id, { node, width, height, centerX: node.x + width / 2, centerY: node.y + height / 2 }];
   }));
   const all = [...boxes.values()];

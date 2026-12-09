@@ -99,6 +99,8 @@ fn tools() -> Value {
                                 "color": { "type": "string", "description": "The node's own background, #rrggbb. Omit for the default." },
                                 "status": { "enum": ["todo", "doing", "done"], "description": "How far the step is; defaults to todo." },
                                 "thenDown": { "type": "boolean", "description": "condition only: true when the nodes are stacked top to bottom, so `then` leaves at the bottom and `else` on the right. Keep it as read." },
+                                "width": { "type": "number", "minimum": 24 },
+                                "height": { "type": "number", "minimum": 24 },
                                 "x": { "type": "number" },
                                 "y": { "type": "number" }
                             }
