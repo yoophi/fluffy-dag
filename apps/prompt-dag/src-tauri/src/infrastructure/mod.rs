@@ -244,6 +244,8 @@ mod tests {
             back: false,
             bend: None,
             source_side: None,
+            source_slot: None,
+            target_slot: None,
             target_side: None,
             shape: crate::domain::Shape::Curve,
             max_loops: None,

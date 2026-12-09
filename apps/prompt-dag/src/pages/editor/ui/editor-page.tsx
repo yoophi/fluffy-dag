@@ -5,7 +5,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/ui
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Background, NodeResizer, type NodeProps, MarkerType, Panel, ReactFlow, SelectionMode, ViewportPortal, useReactFlow } from "@xyflow/react";
+import { Background, ConnectionMode, type Connection, NodeResizer, type NodeProps, MarkerType, Panel, ReactFlow, SelectionMode, ViewportPortal, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
@@ -68,6 +68,8 @@ const edgeShapes = [
 
 export function EditorPage() {
   const editor = useEditor();
+  const [branchConnection, setBranchConnection] = useState<Connection | null>(null);
+  const branchDialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLElement>(null);
   const { fitBounds, screenToFlowPosition } = useReactFlow();
   // the title being typed; it reaches the document on Enter or blur, so a half-typed title is never synced
@@ -310,7 +312,13 @@ export function EditorPage() {
             onNodesChange={editor.onNodesChange}
             onBeforeDelete={editor.onBeforeDelete}
             onEdgesChange={editor.onEdgesChange}
-            onConnect={editor.connect}
+            connectionMode={ConnectionMode.Loose}
+            onConnect={connection => {
+              if (editor.nodes.find(node => node.id === connection.source)?.type === "condition") {
+                setBranchConnection(connection);
+                branchDialog.current?.showModal();
+              } else editor.connect(connection);
+            }}
             isValidConnection={editor.isValidConnection}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
@@ -726,6 +734,16 @@ export function EditorPage() {
         </aside>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <dialog ref={branchDialog} aria-label="조건 분기 선택" onClose={() => setBranchConnection(null)}>
+        <form method="dialog">
+          <p>이 연결선을 어느 분기로 사용할까요?</p>
+          {(["then", "else"] as const).map(branch => <Button key={branch} onClick={() => {
+            if (branchConnection && editor.isValidConnection(branchConnection)) editor.connect({ ...branchConnection,
+              sourceHandle: branchConnection.sourceHandle?.replace(/^port:/, branch + ":") ?? branch });
+          }}>{branchLabels[branch]}</Button>)}
+          <Button variant="outline">취소</Button>
+        </form>
+      </dialog>
       <SettingsDialog open={settings} close={() => setSettings(false)} agent={agent} />
     </main>
   );

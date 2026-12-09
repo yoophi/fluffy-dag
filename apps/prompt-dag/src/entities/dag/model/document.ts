@@ -8,7 +8,8 @@ type Point = { x: number; y: number };
 /** How a line is drawn; a curve when left out. `step` turns at right angles. */
 export type EdgeShape = "straight" | "step";
 export type Side = "top" | "right" | "bottom" | "left";
-type EdgeLayout = { bend?: Point; shape?: EdgeShape; sourceSide?: Side; targetSide?: Side };
+export type PortSlot = -1 | 0 | 1;
+type EdgeLayout = { bend?: Point; shape?: EdgeShape; sourceSide?: Side; targetSide?: Side; sourceSlot?: PortSlot; targetSlot?: PortSlot };
 export type DagEdge = Edge<EdgeLayout & { maxLoops?: number }, "bend">;
 
 /** The two exits of a condition. (Version 1 called them yes and no, which YAML 1.1 tools read as booleans.) */

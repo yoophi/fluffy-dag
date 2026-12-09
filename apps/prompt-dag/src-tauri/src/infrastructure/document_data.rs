@@ -163,6 +163,18 @@ struct EdgeData {
     )]
     source_side: Option<Side>,
     #[serde(
+        rename = "sourceSlot",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    source_slot: Option<i8>,
+    #[serde(
+        rename = "targetSlot",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    target_slot: Option<i8>,
+    #[serde(
         rename = "targetSide",
         default,
         skip_serializing_if = "Option::is_none"
@@ -235,6 +247,8 @@ impl From<DocumentData> for Dag {
                     bend: edge.bend.map(|point| (point.x, point.y)),
                     shape: edge.shape,
                     source_side: edge.source_side,
+                    source_slot: edge.source_slot,
+                    target_slot: edge.target_slot,
                     target_side: edge.target_side,
                     max_loops: edge.max_loops,
                 })
@@ -299,6 +313,8 @@ impl From<&Dag> for DocumentData {
                     bend: edge.bend.map(|(x, y)| PointData { x, y }),
                     shape: edge.shape,
                     source_side: edge.source_side,
+                    source_slot: edge.source_slot,
+                    target_slot: edge.target_slot,
                     target_side: edge.target_side,
                     max_loops: edge.max_loops,
                 })

@@ -4,7 +4,7 @@ import {
 import { useContext, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { CanvasRun } from "./run-report";
 import { reportFor } from "../model/run-state";
-import { showsProgress, type DagEdge, type Side } from "../model/document";
+import { showsProgress, type DagEdge, type PortSlot, type Side } from "../model/document";
 import { outside, pinnedStep, portPoint } from "../model/edge-route";
 import { EdgeEndpoint } from "./edge-endpoint";
 import { stepRoute } from "../model/layout";
@@ -28,7 +28,7 @@ export function BendEdge(props: EdgeProps<DagEdge>) {
   const { id, data, label, markerEnd } = props;
   const { screenToFlowPosition, updateEdgeData } = useReactFlow();
   const [hovered, setHovered] = useState(false);
-  const [preview, setPreview] = useState<{ sourceSide?: Side; targetSide?: Side }>({});
+  const [preview, setPreview] = useState<{ sourceSide?: Side; targetSide?: Side; sourceSlot?: PortSlot; targetSlot?: PortSlot }>({});
   const run = useContext(CanvasRun);
   const choice = reportFor(run.branches, props.source);
   const taken = choice !== undefined && choice.branch === props.sourceHandleId;
@@ -52,11 +52,11 @@ export function BendEdge(props: EdgeProps<DagEdge>) {
   const targetBox = to && { ...to.internals.positionAbsolute, width: to.measured.width ?? 0, height: to.measured.height ?? 0 };
   const sourceSide = preview.sourceSide ?? data?.sourceSide, targetSide = preview.targetSide ?? data?.targetSide;
   if (sourceSide && sourceBox) {
-    const point = portPoint(sourceBox, sourceSide);
+    const point = portPoint(sourceBox, sourceSide, preview.sourceSide ? preview.sourceSlot : data?.sourceSlot, from?.type === "condition");
     ends = { ...ends, sourceX: point.x, sourceY: point.y, sourcePosition: sourceSide as Position };
   }
   if (targetSide && targetBox) {
-    const point = portPoint(targetBox, targetSide);
+    const point = portPoint(targetBox, targetSide, preview.targetSide ? preview.targetSlot : data?.targetSlot, to?.type === "condition");
     ends = { ...ends, targetX: point.x, targetY: point.y, targetPosition: targetSide as Position };
   }
   // how many of the two steps this line joins are finished, for the canvas's "finished work" view setting
@@ -169,10 +169,10 @@ export function BendEdge(props: EdgeProps<DagEdge>) {
           </div>
         ))}
         {!run.active && props.selected && sourceBox && targetBox && <>
-          <EdgeEndpoint label="연결선 시작점 이동" point={{ x: sourceX, y: sourceY }} box={sourceBox}
-            preview={(side) => setPreview({ sourceSide: side })} commit={(side) => updateEdgeData(id, { sourceSide: side })} />
-          <EdgeEndpoint label="연결선 끝점 이동" point={{ x: targetX, y: targetY }} box={targetBox}
-            preview={(side) => setPreview({ targetSide: side })} commit={(side) => updateEdgeData(id, { targetSide: side })} />
+          <EdgeEndpoint label="연결선 시작점 이동" point={{ x: sourceX, y: sourceY }} box={sourceBox} diamond={from?.type === "condition"}
+            preview={(side, slot) => setPreview({ sourceSide: side, sourceSlot: slot })} commit={(side, slot) => updateEdgeData(id, { sourceSide: side, sourceSlot: slot })} />
+          <EdgeEndpoint label="연결선 끝점 이동" point={{ x: targetX, y: targetY }} box={targetBox} diamond={to?.type === "condition"}
+            preview={(side, slot) => setPreview({ targetSide: side, targetSlot: slot })} commit={(side, slot) => updateEdgeData(id, { targetSide: side, targetSlot: slot })} />
         </>}
       </EdgeLabelRenderer>
     </>

@@ -40,7 +40,14 @@ fn guide() -> &'static str {
         .map_or(GUIDE, |(_, body)| body.trim_start())
 }
 
-const ROUTING_FIELDS: [&str; 4] = ["shape", "bend", "sourceSide", "targetSide"];
+const ROUTING_FIELDS: [&str; 6] = [
+    "shape",
+    "bend",
+    "sourceSide",
+    "targetSide",
+    "sourceSlot",
+    "targetSlot",
+];
 
 fn versioned_edit(name: &str) -> bool {
     matches!(
@@ -50,11 +57,12 @@ fn versioned_edit(name: &str) -> bool {
 }
 
 fn tools() -> Value {
-    let side = json!({"enum":["top","right","bottom","left",null], "description":"Pin this end to the midpoint of a node side; null restores automatic placement."});
+    let side = json!({"enum":["top","right","bottom","left",null], "description":"Pin this end to a side. Its slot defaults to the midpoint. Null restores automatic placement."});
     let bend = json!({"type":["object","null"], "required":["x","y"], "additionalProperties":false,
         "properties":{"x":{"type":"number"},"y":{"type":"number"}},
         "description":"Offset in canvas units from the midpoint of the two endpoints to the curve grip or the orthogonal routing point. null resets it."});
     let shape = json!({"enum":["curve","straight","step"], "description":"Curve (default), straight line, or orthogonal segments with 90-degree turns."});
+    let slot = json!({"enum":[-1,0,1,null], "description":"Position along the selected side: first, middle, or last."});
     let border = json!({"type": "object", "required": ["width","style"], "properties": {
         "width": {"type":"integer","minimum":0,"maximum":5}, "style": {"enum":["solid","dashed"]}
     }});
@@ -140,7 +148,7 @@ fn tools() -> Value {
                                 "branch": { "enum": ["then", "else"], "description": "The condition's exit: `then` when it holds, `else` when it does not. Required when source is a condition, forbidden otherwise." },
                                 "back": { "type": "boolean", "description": "True for a condition branch that loops back to an earlier node." },
                                 "maxLoops": { "type": "integer", "description": "back only: how often the loop may be taken (1 to 100) before the agent must stop and report. Prefer this to saying so in the prompt." },
-                                "shape": shape, "bend": bend, "sourceSide": side, "targetSide": side
+                                "shape": shape, "bend": bend, "sourceSide": side, "targetSide": side, "sourceSlot": slot, "targetSlot": slot
                             }
                         }
                     }
@@ -194,7 +202,7 @@ fn tools() -> Value {
                     "target": { "type": "string" },
                     "branch": { "enum": ["then", "else"], "description": "Required when source is a condition." },
                     "back": { "type": "boolean" },
-                    "shape": shape, "bend": bend, "sourceSide": side, "targetSide": side,
+                    "shape": shape, "bend": bend, "sourceSide": side, "targetSide": side, "sourceSlot": slot, "targetSlot": slot,
                     "maxLoops": { "type": "integer" }
                 }
             }
@@ -203,8 +211,8 @@ fn tools() -> Value {
             "name":"update_edge",
             "description":"Adjust an existing line without changing its dependency or branch. Specify its two node IDs and one or more routing fields. Omitted fields keep their values.",
             "inputSchema":{"type":"object","required":["source","target"],"additionalProperties":false,
-                "anyOf":[{"required":["shape"]},{"required":["bend"]},{"required":["sourceSide"]},{"required":["targetSide"]}],
-                "properties":{"source":{"type":"string"},"target":{"type":"string"},"shape":shape,"bend":bend,"sourceSide":side,"targetSide":side}}
+                "anyOf":[{"required":["shape"]},{"required":["bend"]},{"required":["sourceSide"]},{"required":["targetSide"]},{"required":["sourceSlot"]},{"required":["targetSlot"]}],
+                "properties":{"source":{"type":"string"},"target":{"type":"string"},"shape":shape,"bend":bend,"sourceSide":side,"targetSide":side,"sourceSlot":slot,"targetSlot":slot}}
         },
         {
             "name":"close_window",
@@ -563,6 +571,11 @@ fn document_call(
                 .flatten()
                 .find(|edge| edge["source"] == source && edge["target"] == target)
                 .ok_or_else(|| format!("No line from {source} to {target}"))?;
+            for (side, slot) in [("sourceSide", "sourceSlot"), ("targetSide", "targetSlot")] {
+                if fields.get(side).is_some_and(Value::is_null) {
+                    edge[slot] = Value::Null;
+                }
+            }
             for field in ROUTING_FIELDS {
                 if let Some(value) = fields.get(field) {
                     edge[field] = value.clone();

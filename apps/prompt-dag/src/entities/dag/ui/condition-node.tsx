@@ -27,9 +27,9 @@ export function ConditionNode({ id, data, selected }: NodeProps<DagNode>) {
       <NodeFailure id={id} />
       <span className="node-id">{id}</span>
       <span className="condition-node-title">{data.label}</span>
-      <Handle type="target" position={sides.target} />
-      <Handle type="source" id={right} position={Position.Right} />
-      <Handle type="source" id={bottom} position={Position.Bottom} />
+      <Handle className="automatic-port" isConnectable={false} type="target" position={sides.target} />
+      <Handle className="automatic-port" isConnectable={false} type="source" id={right} position={Position.Right} />
+      <Handle className="automatic-port" isConnectable={false} type="source" id={bottom} position={Position.Bottom} />
       <SideHandles condition />
       <span className="condition-node-branch" data-side="right">{branchLabels[right]}</span>
       <span className="condition-node-branch" data-side="bottom">{branchLabels[bottom]}</span>

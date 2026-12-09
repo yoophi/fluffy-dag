@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { connectionPort, nearestSide, pinnedStep, portPoint, sides } from "./edge-route";
+import { connectionPort, nearestPort, slots, nearestSide, pinnedStep, portPoint, sides } from "./edge-route";
 import { fromDag, toDag } from "./document";
 
 test("all 16 pairs of sides remain attached and orthogonal, including a detour through a moved grip", () => {
@@ -28,7 +28,18 @@ test("physical ports stay independent from dependency and branch IDs across canv
   expect(connectionPort("else:top")).toEqual({ side: "top", branch: "else" });
   expect(connectionPort("then")).toEqual({ branch: "then" });
   const edge = { source: "c", target: "a", branch: "else", back: true, maxLoops: 3,
-    sourceSide: "top", targetSide: "right", shape: "step", bend: { x: 12, y: 40 } } as const;
+    sourceSide: "top", targetSide: "right", sourceSlot: -1, targetSlot: 1, shape: "step", bend: { x: 12, y: 40 } } as const;
   const canvas = fromDag({ version: 2, nodes: [], edges: [edge] });
   expect(toDag(canvas.nodes, canvas.edges).edges).toEqual([edge]);
+});
+
+test("all twelve box and diamond ports can be selected independently", () => {
+  const box = { x: 20, y: 40, width: 210, height: 120 };
+  for (const diamond of [false, true]) {
+    for (const side of sides) for (const slot of slots) {
+      const point = portPoint(box, side, slot, diamond);
+      expect(nearestPort(box, point, diamond)).toEqual({ side, slot });
+      expect(connectionPort(`port:${side}:${slot}`)).toEqual({ side, slot });
+    }
+  }
 });

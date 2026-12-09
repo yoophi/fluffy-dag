@@ -47,3 +47,7 @@
   pointer-events: all;
 }
 .edge-endpoint:active { cursor: grabbing; }
+
+.react-flow__handle.automatic-port { visibility: hidden; pointer-events: none; }
+.react-flow__handle.side-port { z-index: 7; }
+.react-flow__node:not(:hover, :focus-within, .selected) .side-port[data-handleid$=":0"] { opacity: .65; pointer-events: all; }
