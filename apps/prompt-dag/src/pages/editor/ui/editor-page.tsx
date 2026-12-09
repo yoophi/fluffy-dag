@@ -627,6 +627,26 @@ export function EditorPage() {
                   <Button variant="outline" type="button" onClick={() => void navigator.clipboard.writeText(editor.selected!.id)}><Copy size={14} /> 복사</Button>
                 </div>
                 <div className="editor-row">
+                  <label>테두리 두께
+                    <select disabled={editor.locked} value={editor.selected.data.border?.width ?? ""}
+                      onChange={event => editor.updateSelected({ border: event.target.value === "" ? undefined : {
+                        width: Number(event.target.value), style: editor.selected!.data.border?.style ?? "solid",
+                      } })}>
+                      <option value="">기본값</option>
+                      {[0, 1, 2, 3, 4, 5].map(width => <option key={width} value={width}>{width ? `${width}px` : "없음"}</option>)}
+                    </select>
+                  </label>
+                  <label>테두리 종류
+                    <select disabled={editor.locked || editor.selected.data.border?.width === 0}
+                      value={editor.selected.data.border?.style ?? ""}
+                      onChange={event => editor.updateSelected({ border: {
+                        width: editor.selected!.data.border?.width ?? 1, style: event.target.value === "dashed" ? "dashed" : "solid",
+                      } })}>
+                      <option value="" disabled>기본값</option><option value="solid">실선</option><option value="dashed">점선</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="editor-row">
                   {(["width", "height"] as const).map(axis => {
                     const node = editor.selected!;
                     const size = Math.round(node[axis] ?? node.measured?.[axis] ?? 0);

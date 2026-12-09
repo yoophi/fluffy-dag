@@ -1,5 +1,5 @@
 use crate::domain::{
-    Block, Branch, Dag, Edge, Kind, Node, Shape, Side, Status, TextStyle, Workspace,
+    Block, Branch, Dag, Edge, Kind, Node, NodeBorder, Shape, Side, Status, TextStyle, Workspace,
 };
 use serde::{Deserialize, Serialize};
 
@@ -105,6 +105,8 @@ struct NodeData {
     style: Option<TextStyleValue>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    border: Option<NodeBorder>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     width: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -215,6 +217,7 @@ impl From<DocumentData> for Dag {
                     each: node.each,
                     style: node.style.map(|style| style.0),
                     color: node.color,
+                    border: node.border,
                     width: node.width,
                     height: node.height,
                     then_down: node.then_down,
@@ -277,6 +280,7 @@ impl From<&Dag> for DocumentData {
                     each: node.each.clone(),
                     style: node.style.map(TextStyleValue),
                     color: node.color.clone(),
+                    border: node.border,
                     width: node.width,
                     height: node.height,
                     then_down: node.then_down,

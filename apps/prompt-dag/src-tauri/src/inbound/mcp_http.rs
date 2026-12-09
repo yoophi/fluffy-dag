@@ -55,6 +55,9 @@ fn tools() -> Value {
         "properties":{"x":{"type":"number"},"y":{"type":"number"}},
         "description":"Offset in canvas units from the midpoint of the two endpoints to the curve grip or the orthogonal routing point. null resets it."});
     let shape = json!({"enum":["curve","straight","step"], "description":"Curve (default), straight line, or orthogonal segments with 90-degree turns."});
+    let border = json!({"type": "object", "required": ["width","style"], "properties": {
+        "width": {"type":"integer","minimum":0,"maximum":5}, "style": {"enum":["solid","dashed"]}
+    }});
     let mut tools = json!([
         {
             "name": "get_dag",
@@ -99,6 +102,7 @@ fn tools() -> Value {
                                 "color": { "type": "string", "description": "The node's own background, #rrggbb. Omit for the default." },
                                 "status": { "enum": ["todo", "doing", "done"], "description": "How far the step is; defaults to todo." },
                                 "thenDown": { "type": "boolean", "description": "condition only: true when the nodes are stacked top to bottom, so `then` leaves at the bottom and `else` on the right. Keep it as read." },
+                                "border": border,
                                 "width": { "type": "number", "minimum": 24 },
                                 "height": { "type": "number", "minimum": 24 },
                                 "x": { "type": "number" },

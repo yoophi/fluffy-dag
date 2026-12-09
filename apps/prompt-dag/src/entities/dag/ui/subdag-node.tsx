@@ -1,3 +1,4 @@
+import { nodeBorder } from "./node-border";
 import { SideHandles } from "./side-handles";
 import { Handle, type NodeProps } from "@xyflow/react";
 import { Check, Play, Repeat, Workflow } from "lucide-react";
@@ -21,7 +22,7 @@ export function SubdagNode({ id, data, selected }: NodeProps<DagNode>) {
   const expanded = useContext(SubdagsExpanded) || Boolean(data.each);
   const sides = useStackedSides(id);
   return (
-    <div className="subdag-node" data-near={Boolean(hoverColor)} data-done={data.status === "done"} data-status={data.status} data-selected={selected} data-expanded={expanded} data-loop={Boolean(data.each)} style={{ background: hoverColor ?? data.color }}>
+    <div className="subdag-node" data-near={Boolean(hoverColor)} data-done={data.status === "done"} data-status={data.status} data-selected={selected} data-expanded={expanded} data-loop={Boolean(data.each)} style={{ ...nodeBorder(data.border), boxShadow: data.border?.width === 0 ? "none" : undefined, background: hoverColor ?? data.color }}>
       <Handle type="target" position={sides.target} />
       <NodeFailure id={id} />
       <span className="node-id">{id}</span>

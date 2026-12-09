@@ -21,7 +21,8 @@ export function ConditionNode({ id, data, selected }: NodeProps<DagNode>) {
   return (
     <div className="condition-node" data-near={Boolean(hoverColor)} data-selected={selected}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <polygon points="50,1 99,50 50,99 1,50" vectorEffect="non-scaling-stroke" style={{ fill: hoverColor ?? data.color }} />
+        <polygon points="50,1 99,50 50,99 1,50" vectorEffect="non-scaling-stroke" style={{ fill: hoverColor ?? data.color, strokeWidth: data.border?.width,
+          strokeDasharray: data.border && (data.border.style === "dashed" ? "5 4" : "none") }} />
       </svg>
       <NodeFailure id={id} />
       <span className="node-id">{id}</span>
