@@ -31,7 +31,7 @@ export const statusLabels: Record<Status, string> = { doing: "진행 중", done:
  * A `note` is a remark for whoever looks at the canvas: it has no lines and nothing of it reaches the prompt.
  * A `text` node is display text set as a heading, body text or a warning (`style`); like a note, it stays off the prompt.
  */
-type Step = { id: string; kind?: Kind; title: string; prompt: string; x: number; y: number; dag?: Dag; each?: string; style?: TextStyle; color?: string; thenDown?: boolean; status?: Status };
+type Step = { width?: number; height?: number; id: string; kind?: Kind; title: string; prompt: string; x: number; y: number; dag?: Dag; each?: string; style?: TextStyle; color?: string; thenDown?: boolean; status?: Status };
 /**
  * `back` marks a condition branch that returns to an earlier step; it is a loop, so ordering and cycle checks skip it.
  * `maxLoops` caps how often that loop may be taken before the agent must stop and report.
@@ -64,7 +64,7 @@ export function toDag(nodes: DagNode[], edges: DagEdge[]): Dag {
     version: 2,
     blocks: blocks.length > 0 ? blocks : undefined,
     nodes: nodes.filter((node) => node.type !== "block" && !isGhost(node.id)).map((node) => ({
-      id: node.id, kind: node.type === "condition" || node.type === "subdag" || node.type === "context" || node.type === "note" || node.type === "text" ? node.type : undefined,
+      id: node.id, width: node.width, height: node.height, kind: node.type === "condition" || node.type === "subdag" || node.type === "context" || node.type === "note" || node.type === "text" ? node.type : undefined,
       style: node.type === "text" ? node.data.style ?? "body" : undefined,
       dag: node.data.dag, each: node.type === "subdag" ? node.data.each?.trim() || undefined : undefined, color: node.data.color, thenDown: node.data.thenDown || undefined, status: node.data.status, title: node.data.label, prompt: node.data.prompt, x: node.position.x, y: node.position.y,
     })),
@@ -113,6 +113,7 @@ export function fromDag(dag: Dag): { nodes: DagNode[]; edges: DagEdge[] } {
     })), ...dag.nodes.map((node): DagNode => ({
       id: node.id,
       type: node.kind ?? "task",
+      width: node.width, height: node.height,
       position: { x: node.x, y: node.y },
       data: { label: node.title, prompt: node.prompt, dag: node.dag, each: node.each, style: node.style, color: node.color, thenDown: node.thenDown, status: node.status },
       sourcePosition: Position.Right,

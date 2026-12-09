@@ -5,7 +5,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/ui
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Background, MarkerType, Panel, ReactFlow, SelectionMode, ViewportPortal, useReactFlow } from "@xyflow/react";
+import { Background, NodeResizer, type NodeProps, MarkerType, Panel, ReactFlow, SelectionMode, ViewportPortal, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
+import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type DagNode, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
 import { useDocumentAgent } from "../../../features/agent-chat";
 import { AgentBar } from "./agent-bar";
@@ -29,7 +29,16 @@ const deleteKeys = ["Backspace", "Delete"];
 const panButtons = [1];
 // leaves room for the toolbar that floats over the top of the canvas
 const fitOptions = { padding: 0.25, maxZoom: 2 };
-const nodeTypes = { task: TaskNode, condition: ConditionNode, block: BlockNode, subdag: SubdagNode, context: ContextNode, note: NoteNode, text: TextNode };
+function resizable(Content: React.ComponentType<NodeProps<DagNode>>) {
+  return function ResizableNode(props: NodeProps<DagNode>) {
+    return <>
+      <NodeResizer isVisible={props.selected && props.draggable} minWidth={24} minHeight={24} />
+      <Content {...props} />
+    </>;
+  };
+}
+const nodeTypes = { task: resizable(TaskNode), condition: resizable(ConditionNode), block: BlockNode,
+  subdag: resizable(SubdagNode), context: resizable(ContextNode), note: resizable(NoteNode), text: resizable(TextNode) };
 const edgeTypes = { bend: BendEdge };
 const alignButtons = [
   ["left", "왼쪽 맞춤", AlignStartVertical],
@@ -616,6 +625,32 @@ export function EditorPage() {
                     />
                   </label>
                   <Button variant="outline" type="button" onClick={() => void navigator.clipboard.writeText(editor.selected!.id)}><Copy size={14} /> 복사</Button>
+                </div>
+                <div className="editor-row">
+                  {(["width", "height"] as const).map(axis => {
+                    const node = editor.selected!;
+                    const size = Math.round(node[axis] ?? node.measured?.[axis] ?? 0);
+                    return <label key={axis}>{axis === "width" ? "너비" : "높이"}
+                      <Input type="number" min={24} disabled={editor.locked} key={node.id + size}
+                        defaultValue={size} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                        onBlur={event => {
+                          const value = event.currentTarget.valueAsNumber;
+                          if (!Number.isFinite(value) || value < 24) { event.currentTarget.value = String(size); return; }
+                          editor.onNodesChange([{ type: "dimensions", id: node.id, setAttributes: axis,
+                            dimensions: { width: node.width ?? node.measured?.width ?? 24, height: node.height ?? node.measured?.height ?? 24, [axis]: value } }]);
+                        }} />
+                    </label>;
+                  })}
+                  <Button variant="outline" disabled={editor.locked} onClick={() => {
+                    const node = editor.selected!;
+                    const box = canvas.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(node.id)}"] > :last-child`);
+                    if (!box) return;
+                    box.classList.add("measure-node-content");
+                    const width = Math.max(24, box.offsetWidth);
+                    const height = Math.max(24, box.offsetHeight);
+                    box.classList.remove("measure-node-content");
+                    editor.onNodesChange([{ type: "dimensions", id: node.id, dimensions: { width, height }, setAttributes: true }]);
+                  }}>텍스트에 맞게 리셋</Button>
                 </div>
                 <div className="editor-row">
                   <label>

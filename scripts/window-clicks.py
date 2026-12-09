@@ -1,13 +1,12 @@
 """Linux WebDriver round trip through the actual Tauri editor and YAML store."""
 import json
 import os
-import socket
 import subprocess
 import tempfile
 import urllib.request
-from contextlib import closing
 from pathlib import Path
 
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium import webdriver
 from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
@@ -33,7 +32,7 @@ def exercise_window(driver, path):
         return driver.execute_script("""
             return {
                 nodes: [...document.querySelectorAll('.react-flow__node')].map(n =>
-                    [n.dataset.id, n.innerText, n.style.transform,
+                    [n.dataset.id, n.innerText, n.style.transform, n.style.width, n.style.height,
                      n.querySelector('[data-status]')?.dataset.status]),
                 edges: [...document.querySelectorAll('.react-flow__edge')].map(e => e.dataset.id),
             };
@@ -70,8 +69,22 @@ def exercise_window(driver, path):
     wait.until(lambda d: by_text("button[@role='menuitemradio']", "완료")).click()
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, analyze + ' [data-status="done"]'))
 
+    first.click()
+    by_text("button[@role='tab']", "인스펙터").click()
+    width = driver.find_element(By.XPATH, "//label[normalize-space(.)='너비']/input")
+    # WebKitGTK WebDriver does not reliably type digits into native spinbuttons.
+    # Commit through the same focus/blur path as a user editing the inspector.
+    driver.execute_script("""
+        const width = arguments[0];
+        width.focus();
+        width.valueAsNumber = 235;
+        width.dispatchEvent(new Event('input', { bubbles: true }));
+        width.blur();
+    """, width)
+    wait.until(lambda _: driver.execute_script("return arguments[0].style.width", first) == "235px")
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     before = canvas()
-    assert len(before["nodes"]) == 6 and len(set(before["edges"])) == 6
+    assert {n[0] for n in before["nodes"]} == {"delivery", "analyze", "design", "implement", "test", "verify", "report"} and len(set(before["edges"])) == 6
 
     by_text("button", "저장").click()
     status = ".editor-identity [role=status]"
@@ -91,7 +104,7 @@ def exercise_window(driver, path):
 
 
 def exercise_run(driver, url):
-    wait = WebDriverWait(driver, 20)
+    wait = WebDriverWait(driver, 20, ignored_exceptions=(StaleElementReferenceException,))
 
     def call(tool, **arguments):
         message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -112,15 +125,19 @@ def exercise_run(driver, url):
         {"source": "check", "target": "build", "branch": "else", "back": True, "maxLoops": 3},
     ])
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="check"]'))
-    fit = driver.find_element(By.XPATH, '//button[normalize-space(.)="화면 맞춤 유지"]')
-    wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
-    fit.click()
-    wait.until(lambda _: fit.get_attribute("aria-pressed") == "false")
+    def fit():
+        return driver.find_element(By.CSS_SELECTOR, 'button[aria-label="화면 맞춤 유지"]')
+
+    wait.until(lambda _: fit().get_attribute("aria-pressed") == "true")
+    fit().click()
+    wait.until(lambda _: fit().get_attribute("aria-pressed") == "false")
     call("update_node", id="ship", title="Ship release")
-    wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
-    toggle = driver.find_element(By.XPATH, '//button[normalize-space(.)="실행 보기"]')
-    toggle.click()
-    wait.until(lambda _: toggle.get_attribute("aria-pressed") == "true")
+    wait.until(lambda _: fit().get_attribute("aria-pressed") == "true")
+    def toggle():
+        return driver.find_element(By.XPATH, '//button[normalize-space(.)="실행 보기"]')
+
+    toggle().click()
+    wait.until(lambda _: toggle().get_attribute("aria-pressed") == "true")
     call("report_run", node="build", reason="Compiler failed")
     call("report_run", node="check", branch="else", iteration=2)
     failed = '.react-flow__node[data-id="build"] .node-failure'
@@ -149,9 +166,9 @@ def exercise_run(driver, url):
 
 def driver_ready(_):
     try:
-        with closing(socket.create_connection(("127.0.0.1", 4444), timeout=1)):
-            return True
-    except OSError:
+        with urllib.request.urlopen("http://127.0.0.1:4444/status", timeout=1) as response:
+            return json.load(response)["value"]["ready"]
+    except (OSError, ValueError, KeyError):
         return False
 
 
