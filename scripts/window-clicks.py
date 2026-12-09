@@ -6,6 +6,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium import webdriver
 from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
@@ -103,7 +104,7 @@ def exercise_window(driver, path):
 
 
 def exercise_run(driver, url):
-    wait = WebDriverWait(driver, 20)
+    wait = WebDriverWait(driver, 20, ignored_exceptions=(StaleElementReferenceException,))
 
     def call(tool, **arguments):
         message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -124,15 +125,19 @@ def exercise_run(driver, url):
         {"source": "check", "target": "build", "branch": "else", "back": True, "maxLoops": 3},
     ])
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="check"]'))
-    fit = driver.find_element(By.CSS_SELECTOR, 'button[aria-label="화면 맞춤 유지"]')
-    wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
-    fit.click()
-    wait.until(lambda _: fit.get_attribute("aria-pressed") == "false")
+    def fit():
+        return driver.find_element(By.CSS_SELECTOR, 'button[aria-label="화면 맞춤 유지"]')
+
+    wait.until(lambda _: fit().get_attribute("aria-pressed") == "true")
+    fit().click()
+    wait.until(lambda _: fit().get_attribute("aria-pressed") == "false")
     call("update_node", id="ship", title="Ship release")
-    wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
-    toggle = driver.find_element(By.XPATH, '//button[normalize-space(.)="실행 보기"]')
-    toggle.click()
-    wait.until(lambda _: toggle.get_attribute("aria-pressed") == "true")
+    wait.until(lambda _: fit().get_attribute("aria-pressed") == "true")
+    def toggle():
+        return driver.find_element(By.XPATH, '//button[normalize-space(.)="실행 보기"]')
+
+    toggle().click()
+    wait.until(lambda _: toggle().get_attribute("aria-pressed") == "true")
     call("report_run", node="build", reason="Compiler failed")
     call("report_run", node="check", branch="else", iteration=2)
     failed = '.react-flow__node[data-id="build"] .node-failure'
