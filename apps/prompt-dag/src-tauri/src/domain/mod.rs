@@ -143,6 +143,8 @@ pub struct Edge {
     /// Where the user dragged the line, as an (x, y) offset from the midpoint of its ends.
     pub bend: Option<(f64, f64)>,
     pub shape: Shape,
+    pub source_slot: Option<i8>,
+    pub target_slot: Option<i8>,
     pub source_side: Option<Side>,
     pub target_side: Option<Side>,
     /// How often a loop-back branch may be taken before the agent must stop and report.
@@ -333,6 +335,14 @@ impl Dag {
         let mut seen = HashSet::new();
         let mut outgoing = HashMap::<&str, Vec<&str>>::new();
         for edge in &self.edges {
+            for (side, slot) in [
+                (edge.source_side, edge.source_slot),
+                (edge.target_side, edge.target_slot),
+            ] {
+                if slot.is_some_and(|value| side.is_none() || !(-1..=1).contains(&value)) {
+                    return Err("A connection point needs a side and a slot from -1 to 1.");
+                }
+            }
             let (source, target) = (edge.source.as_str(), edge.target.as_str());
             if !indegree.contains_key(source) || !seen.insert((source, target)) {
                 return Err("The document contains a dangling or duplicate edge.");

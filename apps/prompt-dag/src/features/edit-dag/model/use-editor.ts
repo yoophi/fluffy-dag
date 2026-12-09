@@ -653,12 +653,13 @@ export function useEditor() {
     isValidConnection: ({ source, target, sourceHandle }: Connection | DagEdge) =>
       !runLock.current && source !== target &&
       !edges.some((edge) => edge.source === source && edge.target === target) &&
-      (!!connectionPort(sourceHandle).branch || !createsCycle(forward, source, target)),
+      (nodes.some(n => n.id === source && n.type === "condition") || !!connectionPort(sourceHandle).branch || !createsCycle(forward, source, target)),
     connect: ({ source, target, sourceHandle, targetHandle }: Connection) => !runLock.current && setEdges((current) => addEdge(fromDag({
       version: 2,
       nodes: [],
       // a new line takes the shape the others share
-      edges: [{ source, target, branch: connectionPort(sourceHandle).branch, sourceSide: connectionPort(sourceHandle).side, targetSide: connectionPort(targetHandle).side, back: createsCycle(forward, source, target) || undefined, shape: commonShape }],
+      edges: [{ source, target, branch: connectionPort(sourceHandle).branch, sourceSide: connectionPort(sourceHandle).side, targetSide: connectionPort(targetHandle).side,
+        sourceSlot: connectionPort(sourceHandle).slot, targetSlot: connectionPort(targetHandle).slot, back: createsCycle(forward, source, target) || undefined, shape: commonShape }],
     }).edges[0], current)),
     addNode: (kind?: "condition" | "context" | "note" | "text" | "loop") => {
       if (runLock.current || nodes.length >= maxNodes) return;

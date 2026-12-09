@@ -1,21 +1,29 @@
-import type { Branch, Side } from "./document";
+import type { Branch, PortSlot, Side } from "./document";
 
 export type Point = { x: number; y: number };
 export type Box = Point & { width: number; height: number };
 export const sides: Side[] = ["top", "right", "bottom", "left"];
 const normal = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] } as const;
 
-export function connectionPort(handle?: string | null): { branch?: Branch; side?: Side } {
-  const [kind, side] = handle?.split(":") ?? [];
+export const slots: PortSlot[] = [-1, 0, 1];
+
+export function connectionPort(handle?: string | null): { branch?: Branch; side?: Side; slot?: PortSlot } {
+  const [kind, side, slot] = handle?.split(":") ?? [];
   return {
     branch: kind === "then" || kind === "else" ? kind : undefined,
+    slot: slot === undefined ? undefined : slots.find(value => String(value) === slot),
     side: sides.find((value) => value === side),
   };
 }
 
-export function portPoint(box: Box, side: Side): Point {
+export function portPoint(box: Box, side: Side, slot: PortSlot = 0, diamond = false): Point {
   const [x, y] = normal[side];
-  return { x: box.x + box.width * (1 + x) / 2, y: box.y + box.height * (1 + y) / 2 };
+  const offset = slot * (diamond ? 1 / 6 : 1 / 4);
+  const radius = 0.5 - (diamond ? Math.abs(offset) : 0);
+  return {
+    x: box.x + box.width * (0.5 + x * radius + Math.abs(y) * offset),
+    y: box.y + box.height * (0.5 + y * radius + Math.abs(x) * offset),
+  };
 }
 
 const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -23,6 +31,12 @@ const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.
 export function nearestSide(box: Box, point: Point): Side {
   return sides.reduce((best, side) =>
     distance(point, portPoint(box, side)) < distance(point, portPoint(box, best)) ? side : best);
+}
+
+export function nearestPort(box: Box, point: Point, diamond: boolean) {
+  const ports = sides.flatMap(side => slots.map(slot => ({ side, slot })));
+  return ports.reduce((best, p) => distance(point, portPoint(box, p.side, p.slot, diamond)) <
+    distance(point, portPoint(box, best.side, best.slot, diamond)) ? p : best);
 }
 
 export function outside(p: Point, side: Side, amount: number): Point {

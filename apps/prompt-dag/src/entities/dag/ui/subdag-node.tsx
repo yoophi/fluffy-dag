@@ -23,7 +23,7 @@ export function SubdagNode({ id, data, selected }: NodeProps<DagNode>) {
   const sides = useStackedSides(id);
   return (
     <div className="subdag-node" data-near={Boolean(hoverColor)} data-done={data.status === "done"} data-status={data.status} data-selected={selected} data-expanded={expanded} data-loop={Boolean(data.each)} style={{ ...nodeBorder(data.border), boxShadow: data.border?.width === 0 ? "none" : undefined, background: hoverColor ?? data.color }}>
-      <Handle type="target" position={sides.target} />
+      <Handle className="automatic-port" isConnectable={false} type="target" position={sides.target} />
       <NodeFailure id={id} />
       <span className="node-id">{id}</span>
       {data.status === "done" && <span className="node-done" role="img" aria-label="완료"><Check size={11} strokeWidth={3.5} /></span>}
@@ -34,7 +34,7 @@ export function SubdagNode({ id, data, selected }: NodeProps<DagNode>) {
         {data.each && <em className="subdag-each">{data.each} 각각</em>}
         {expanded && data.dag ? <Inside dag={data.dag} /> : <p>{data.dag ? summarize(data.dag) : "비어 있음"}</p>}
       </div>
-      <Handle type="source" position={sides.source} />
+      <Handle className="automatic-port" isConnectable={false} type="source" position={sides.source} />
       <SideHandles />
     </div>
   );

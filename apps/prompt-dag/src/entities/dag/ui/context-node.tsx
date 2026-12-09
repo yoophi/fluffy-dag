@@ -16,8 +16,8 @@ export function ContextNode({ id, data }: NodeProps<DagNode>) {
         <strong>{data.label}</strong>
         <p>{data.prompt}</p>
       </div>
-      <Handle type="source" position={Position.Right} />
-      <SideHandles sourceOnly />
+      <Handle className="automatic-port" isConnectable={false} type="source" position={Position.Right} />
+      <SideHandles />
     </div>
   );
 }
