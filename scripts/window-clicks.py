@@ -16,7 +16,7 @@ from selenium.webdriver.support.ui import Select, WebDriverWait
 
 
 def exercise_window(driver, path):
-    wait = WebDriverWait(driver, 20)
+    wait = WebDriverWait(driver, 20, ignored_exceptions=(StaleElementReferenceException,))
     nodes = ".react-flow__node"
     analyze = nodes + '[data-id="analyze"]'
     design = nodes + '[data-id="design"]'
@@ -32,7 +32,7 @@ def exercise_window(driver, path):
         return driver.execute_script("""
             return {
                 nodes: [...document.querySelectorAll('.react-flow__node')].map(n =>
-                    [n.dataset.id, n.innerText, n.style.transform, n.style.width, n.style.height,
+                    [n.dataset.id, n.innerText, n.style.transform, n.style.width, n.style.height, n.querySelector('.task-node')?.style.backgroundColor,
                      n.querySelector('[data-status]')?.dataset.status]),
                 edges: [...document.querySelectorAll('.react-flow__edge')].map(e => e.dataset.id),
             };
@@ -82,6 +82,15 @@ def exercise_window(driver, path):
         width.blur();
     """, width)
     wait.until(lambda _: driver.execute_script("return arguments[0].style.width", first) == "235px")
+    picker = driver.find_element(By.XPATH, "//label[normalize-space(.)='배경색']/input")
+    ActionChains(driver).move_to_element(picker).perform()
+    driver.execute_script("""
+        const picker = arguments[0];
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(picker, '#32a456');
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+    """, picker)
+    wait.until(lambda _: driver.execute_script(
+        "return arguments[0].querySelector('.task-node').style.backgroundColor", first) == "rgb(50, 164, 86)")
     ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     before = canvas()
     assert {n[0] for n in before["nodes"]} == {"delivery", "analyze", "design", "implement", "test", "verify", "report"} and len(set(before["edges"])) == 6
@@ -90,7 +99,7 @@ def exercise_window(driver, path):
     status = ".editor-identity [role=status]"
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, status).text == path.name)
     saved = path.read_bytes()
-    assert b"version: 2" in saved and b"status: done" in saved
+    assert b"version: 2" in saved and b"status: done" in saved and b"#32a456" in saved
 
     Select(driver.find_element(By.CSS_SELECTOR, 'select[aria-label="템플릿에서 새로 만들기"]')).select_by_visible_text("빈 문서")
     wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, nodes))
