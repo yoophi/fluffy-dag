@@ -71,10 +71,15 @@ def exercise_window(driver, path):
     first.click()
     by_text("button[@role='tab']", "인스펙터").click()
     width = driver.find_element(By.XPATH, "//label[normalize-space(.)='너비']/input")
-    width.click()
-    width.send_keys(Keys.CONTROL, "a", Keys.NULL, "235")
-    assert width.get_property("value") == "235", width.get_property("value")
-    width.send_keys(Keys.TAB)
+    # WebKitGTK WebDriver does not reliably type digits into native spinbuttons.
+    # Commit through the same focus/blur path as a user editing the inspector.
+    driver.execute_script("""
+        const width = arguments[0];
+        width.focus();
+        width.valueAsNumber = 235;
+        width.dispatchEvent(new Event('input', { bubbles: true }));
+        width.blur();
+    """, width)
     wait.until(lambda _: driver.execute_script("return arguments[0].style.width", first) == "235px")
     ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     before = canvas()
