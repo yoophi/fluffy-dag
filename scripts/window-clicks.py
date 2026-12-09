@@ -16,7 +16,7 @@ from selenium.webdriver.support.ui import Select, WebDriverWait
 
 
 def exercise_window(driver, path):
-    wait = WebDriverWait(driver, 20)
+    wait = WebDriverWait(driver, 20, ignored_exceptions=(StaleElementReferenceException,))
     nodes = ".react-flow__node"
     analyze = nodes + '[data-id="analyze"]'
     design = nodes + '[data-id="design"]'
