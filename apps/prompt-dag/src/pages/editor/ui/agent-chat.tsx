@@ -1,5 +1,5 @@
 import { ArrowUp, AtSign, ChevronDown, ChevronUp, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { readMessage, threadRows, type Mention } from "@yoophi/workbench-agent-chat";
 import { sessionNotePattern } from "../../../features/agent-chat";
 import type { Agent } from "./agent-models";
@@ -28,6 +28,14 @@ export function AgentChat({ agent, selected }: { agent: Agent; selected: Mention
   const [detached, setDetached] = useState<{ selection: string; ids: string[] }>({ selection: "", ids: [] });
   const mentions = selected.filter(item => detached.selection !== selection || !detached.ids.includes(item.id));
   const thread = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  // The webview has no `field-sizing: content`, so the box grows with its text here, up to the CSS max-height.
+  useLayoutEffect(() => {
+    const box = input.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight}px`;
+  }, [draft]);
   const { session } = agent;
   const rows = useMemo(() => threadRows(session?.events ?? []), [session?.events]);
   const shown = !!session && open;
@@ -86,7 +94,7 @@ export function AgentChat({ agent, selected }: { agent: Agent; selected: Mention
               ))}
             </div>
           )}
-          <textarea rows={1} value={draft} aria-label="에이전트에게 보낼 메시지" disabled={!agent.agent}
+          <textarea ref={input} rows={1} value={draft} aria-label="에이전트에게 보낼 메시지" disabled={!agent.agent}
           placeholder={agent.agent ? "이 계획에 대해 무엇이든 물어보세요" : agent.loading ? "에이전트 연결 중…" : "에이전트를 쓸 수 없습니다"}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => {
