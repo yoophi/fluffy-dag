@@ -33,7 +33,7 @@ def exercise_window(driver, path):
         return driver.execute_script("""
             return {
                 nodes: [...document.querySelectorAll('.react-flow__node')].map(n =>
-                    [n.dataset.id, n.innerText, n.style.transform,
+                    [n.dataset.id, n.innerText, n.style.transform, n.style.width, n.style.height,
                      n.querySelector('[data-status]')?.dataset.status]),
                 edges: [...document.querySelectorAll('.react-flow__edge')].map(e => e.dataset.id),
             };
@@ -70,8 +70,15 @@ def exercise_window(driver, path):
     wait.until(lambda d: by_text("button[@role='menuitemradio']", "완료")).click()
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, analyze + ' [data-status="done"]'))
 
+    first.click()
+    by_text("button[@role='tab']", "인스펙터").click()
+    width = driver.find_element(By.XPATH, "//label[normalize-space(.)='너비']/input")
+    width.clear()
+    width.send_keys("235", Keys.ENTER)
+    wait.until(lambda _: first.value_of_css_property("width") == "235px")
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     before = canvas()
-    assert len(before["nodes"]) == 6 and len(set(before["edges"])) == 6
+    assert {n[0] for n in before["nodes"]} == {"delivery", "analyze", "design", "implement", "test", "verify", "report"} and len(set(before["edges"])) == 6
 
     by_text("button", "저장").click()
     status = ".editor-identity [role=status]"
@@ -112,7 +119,7 @@ def exercise_run(driver, url):
         {"source": "check", "target": "build", "branch": "else", "back": True, "maxLoops": 3},
     ])
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="check"]'))
-    fit = driver.find_element(By.XPATH, '//button[normalize-space(.)="화면 맞춤 유지"]')
+    fit = driver.find_element(By.CSS_SELECTOR, 'button[aria-label="화면 맞춤 유지"]')
     wait.until(lambda _: fit.get_attribute("aria-pressed") == "true")
     fit.click()
     wait.until(lambda _: fit.get_attribute("aria-pressed") == "false")
