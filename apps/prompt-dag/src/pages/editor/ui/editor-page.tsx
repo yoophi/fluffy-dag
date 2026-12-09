@@ -15,7 +15,11 @@ import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, Corne
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
+import { useDocumentAgent } from "../../../features/agent-chat";
+import { AgentBar } from "./agent-bar";
+import { AgentChat } from "./agent-chat";
 import { CanvasControls } from "./canvas-controls";
+import { SettingsDialog } from "./settings-dialog";
 import "./editor-page.css";
 
 const controlKeys: Record<string, string> = { "+": "zoomin", "=": "zoomin", "-": "zoomout", f: "fitview", l: "interactive" };
@@ -126,6 +130,11 @@ export function EditorPage() {
   const branch = selectedId ? reportFor(editor.run.branches, selectedId) : undefined;
   useEffect(() => { setMenu(null); }, [editor.locked]);
   const fileName = editor.path?.split(/[/\\]/).pop();
+  const agent = useDocumentAgent(editor.dag.documentId ?? null, editor.path, editor.dag.workspace?.directory);
+  const [settings, setSettings] = useState(false);
+  // what the selection on the canvas attaches to the next message to the agent
+  const mentions = useMemo(() => editor.nodes.filter((node) => node.selected && node.type !== "block")
+    .map((node) => ({ id: node.id, title: String(node.data.label ?? "") })), [editor.nodes]);
 
   function onKeyboard(event: KeyboardEvent) {
     if (event.isComposing || editor.pending) return;
@@ -160,6 +169,7 @@ export function EditorPage() {
       case "y": if (!typing) { event.preventDefault(); editor.redo(); } break;
       case "o": event.preventDefault(); editor.open(); break;
       case "s": event.preventDefault(); editor.save(); break;
+      case ",": event.preventDefault(); setSettings(true); break;
     }
   }
 
@@ -397,6 +407,7 @@ export function EditorPage() {
           </SubdagsExpanded.Provider>
           </HoveredNode.Provider>
           </CanvasRun.Provider>
+          <AgentChat agent={agent} selected={mentions} />
           {menu && (!editor.locked || (menuNode && showsProgress(menuNode.type))) && (
             <div
               className="editor-menu"
@@ -656,9 +667,11 @@ export function EditorPage() {
             <pre tabIndex={0}>{editor.prompts[format]}</pre>
           </section>
           )}
+          <AgentBar agent={agent} openSettings={() => setSettings(true)} />
         </aside>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <SettingsDialog open={settings} close={() => setSettings(false)} agent={agent} />
     </main>
   );
 }
