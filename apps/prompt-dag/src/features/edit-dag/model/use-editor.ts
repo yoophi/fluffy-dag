@@ -626,7 +626,9 @@ export function useEditor() {
     canStack: nodes.filter((node) => node.selected && node.type !== "block").length > 1,
     /** Rearranges the selected nodes into vertical stacks, in place. */
     stackSelected: () => {
-      const stacked = stackVertically(view, new Set(nodes.filter((node) => node.selected).map((node) => node.id)));
+      const selected = nodes.filter(node => node.selected);
+      const stacked = stackVertically(view, new Set(selected.map(node => node.id)),
+        new Map(selected.map(node => [node.id, flow.getInternalNode(node.id)?.measured])));
       if (typeof stacked === "string") return setError(stacked);
       show(stacked, stack, false);
     },

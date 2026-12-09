@@ -179,11 +179,18 @@ test("stackVertically runs a sequence straight down and sends extra lines to the
   const stacked = stackVertically(dag, chosen) as Dag;
   const at = Object.fromEntries(stacked.nodes.map((node) => [node.id, [node.x, node.y]]));
   // the stack starts at the chosen nodes' top-left corner, (7, 7)
-  expect([at.a, at.b, at.c]).toEqual([[42, 7], [42, 137], [42, 267]]);
+  expect([at.a, at.b, at.c]).toEqual([[42, 7], [42, 71], [42, 135]]);
+  const resized = stackVertically({
+    ...dag, edges: [{ ...dag.edges[0], sourceSide: "right", sourceSlot: 1, targetSide: "left", targetSlot: -1 }, ...dag.edges.slice(1)],
+  }, chosen, new Map([["a", { width: 256, height: 82 }]])) as Dag;
+  const [a, b] = resized.nodes;
+  expect(b.y - (a.y + 82)).toBe(24);
+  expect(a.x + 256 / 2).toBe(b.x + 150 / 2);
+  expect(resized.edges[0]).toEqual({ source: "a", target: "b", sourceSide: "bottom", targetSide: "top" });
   // the second line out of b starts a column to the right, level with b
-  expect(at.side).toEqual([322, 137]);
+  expect(at.side).toEqual([322, 71]);
   // the condition is centred on the same column and turned: 참 keeps going down, 거짓 goes right, level with it
-  expect([at["ok?"], at.yes, at.no]).toEqual([[22, 397], [42, 527], [602, 397]]);
+  expect([at["ok?"], at.yes, at.no]).toEqual([[22, 199], [42, 327], [602, 199]]);
   expect(stacked.nodes.filter((node) => node.thenDown).map((node) => node.id)).toEqual(["ok?"]);
   // a context node pointing into the stack is set beside it instead of dragging steps out of their column
   const guided: Dag = { ...dag, nodes: [{ ...step("rule"), kind: "context" }, ...dag.nodes], edges: [...dag.edges, { source: "rule", target: "c" }] };
@@ -192,7 +199,7 @@ test("stackVertically runs a sequence straight down and sends extra lines to the
   expect(withGuide.nodes.find((node) => node.id === "rule")!.y).toBe(7);
   expect(toDag(fromDag(stacked).nodes, fromDag(stacked).edges)).toEqual(stacked);
   // the two branches meet again one row below the lower of them
-  expect(at.end).toEqual([42, 657]);
+  expect(at.end).toEqual([42, 391]);
   // what was not chosen stays put, and so does the line that reaches it
   expect(at.out).toEqual([900, 7]);
   expect(stacked.edges.map((edge) => edge.bend)).toEqual([...Array(7).fill(undefined), { x: 1, y: 1 }, undefined, undefined, undefined]);
