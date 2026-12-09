@@ -305,6 +305,12 @@ export function EditorPage() {
           <IconButton type="button" aria-label="알림 닫기" onClick={editor.clearNotice}><X size={16} /></IconButton>
         </div>
       )}
+      {editor.editing !== null && (
+        <nav className="editor-inside" aria-label="서브 DAG 탐색">
+          <Button variant="outline" type="button" onClick={editor.back}><ArrowLeft size={16} /> 돌아가기</Button>
+          <span role="status">서브 DAG{editor.locked ? "" : " 편집"}: {editor.editing}</span>
+        </nav>
+      )}
       <ResizablePanelGroup className="editor-workspace">
         <ResizablePanel id="canvas" defaultSize="72%" minSize="45%">
         <section ref={canvas} className="editor-canvas" aria-label="DAG 캔버스" data-done-view={doneView}>
@@ -360,12 +366,6 @@ export function EditorPage() {
             fitView
           >
             <Background />
-            {editor.editing !== null && (
-              <Panel position="top-center" className="editor-inside">
-                <Button variant="outline" type="button" onClick={editor.back}><ArrowLeft size={16} /> 돌아가기</Button>
-                <span role="status">서브 DAG{editor.locked ? "" : " 편집"}: {editor.editing}</span>
-              </Panel>
-            )}
             <Panel position="top-left" className="editor-align" role="group" aria-label="선택한 노드 정렬">
               {!editor.locked && <>
                 {alignButtons.map(([alignment, label, Icon]) => (
