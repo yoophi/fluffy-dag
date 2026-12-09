@@ -95,6 +95,19 @@ pub enum Branch {
     Else,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StrokeStyle {
+    Solid,
+    Dashed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct NodeBorder {
+    pub width: u8,
+    pub style: StrokeStyle,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
     pub id: String,
@@ -111,6 +124,7 @@ pub struct Node {
     pub style: Option<TextStyle>,
     /// The node's own background, `#rrggbb`.
     pub color: Option<String>,
+    pub border: Option<NodeBorder>,
     pub width: Option<f64>,
     pub height: Option<f64>,
     /// A condition turned for a vertical stack: then leaves at the bottom, else on the right.
@@ -254,6 +268,9 @@ impl Dag {
         let mut conditions = HashSet::new();
         let mut notes = HashSet::new();
         for node in &self.nodes {
+            if node.border.is_some_and(|border| border.width > 5) {
+                return Err("Node border width must be between 0 and 5 pixels.");
+            }
             if [node.width, node.height]
                 .into_iter()
                 .flatten()

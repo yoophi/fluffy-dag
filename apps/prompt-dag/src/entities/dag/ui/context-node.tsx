@@ -1,3 +1,4 @@
+import { nodeBorder } from "./node-border";
 import { SideHandles } from "./side-handles";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { StickyNote } from "lucide-react";
@@ -9,7 +10,7 @@ import "./context-node.css";
 export function ContextNode({ id, data }: NodeProps<DagNode>) {
   const hoverColor = useNeighbourColor(id);
   return (
-    <div className="context-node" data-near={Boolean(hoverColor)} style={{ background: hoverColor ?? data.color }}>
+    <div className="context-node" data-near={Boolean(hoverColor)} style={{ ...nodeBorder(data.border), background: hoverColor ?? data.color }}>
       <StickyNote size={15} aria-label="컨텍스트" />
       <div>
         <strong>{data.label}</strong>

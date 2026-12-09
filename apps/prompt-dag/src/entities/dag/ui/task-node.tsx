@@ -1,3 +1,4 @@
+import { nodeBorder } from "./node-border";
 import { SideHandles } from "./side-handles";
 import { Handle, type NodeProps } from "@xyflow/react";
 import { Check, Play } from "lucide-react";
@@ -12,7 +13,7 @@ export function TaskNode({ id, data }: NodeProps<DagNode>) {
   const hoverColor = useNeighbourColor(id);
   const sides = useStackedSides(id);
   return (
-    <div className="task-node" data-near={Boolean(hoverColor)} data-done={data.status === "done"} data-status={data.status} style={{ background: hoverColor ?? data.color }}>
+    <div className="task-node" data-near={Boolean(hoverColor)} data-done={data.status === "done"} data-status={data.status} style={{ ...nodeBorder(data.border), background: hoverColor ?? data.color }}>
       <Handle type="target" position={sides.target} />
       <NodeFailure id={id} />
       <span className="node-id">{id}</span>

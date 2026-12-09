@@ -1,3 +1,4 @@
+import { nodeBorder } from "./node-border";
 import type { NodeProps } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
 import type { DagNode } from "../model/document";
@@ -7,7 +8,7 @@ import "./text-node.css";
 export function TextNode({ data }: NodeProps<DagNode>) {
   const style = data.style ?? "body";
   return (
-    <div className="text-node" data-style={style} style={{ background: data.color }}>
+    <div className="text-node" data-style={style} style={{ ...nodeBorder(data.border), background: data.color }}>
       {style === "caution" && <TriangleAlert size={16} aria-label="주의" />}
       <div>
         <strong>{data.label}</strong>
