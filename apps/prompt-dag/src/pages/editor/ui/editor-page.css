@@ -150,7 +150,8 @@ select:disabled { opacity: .45; cursor: default; }
 .editor-menu-field { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid #e6e2d4; color: var(--muted-foreground); font-weight: 600; }
 .editor-menu-field input { width: 100%; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); }
 .editor-side .editor-check { flex-direction: row; align-items: center; gap: 8px; }
-.editor-notice { bottom: 76px; border-color: #b9c6e3; color: #26324d; background: #eef1f9; }
+/* below the canvas toolbars: the bottom-right holds the agent chat, which grows upward */
+.editor-notice { bottom: auto; top: 212px; border-color: #b9c6e3; color: #26324d; background: #eef1f9; }
 .editor .editor-menu .editor-menu-done { color: var(--success); }
 
 /* Finished work on the canvas. The setting only changes how things are drawn: the document, the prompt and MCP keep
@@ -246,7 +247,21 @@ select:disabled { opacity: .45; cursor: default; }
 .agent-chat { position: absolute; right: 25px; bottom: 78px; z-index: 3; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100% - 50px)); font-size: 13px; }
 .agent-thread, .agent-input { border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 6px 22px #24342b24; }
 .agent-thread { display: flex; flex-direction: column; gap: 8px; max-height: min(46dvh, 420px); padding: 10px 12px; overflow: auto; }
-.agent-message-agent { white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-message-agent { overflow-wrap: anywhere; }
+p.agent-message-agent { white-space: pre-wrap; }
+.agent-message-agent > :first-child { margin-top: 0; }
+.agent-message-agent > :last-child { margin-bottom: 0; }
+.agent-message-agent :is(p, ul, ol, pre, blockquote, table) { margin: 0 0 8px; }
+.agent-message-agent :is(ul, ol) { padding-left: 18px; }
+.agent-message-agent ul { list-style: disc; }
+.agent-message-agent ol { list-style: decimal; }
+.agent-message-agent :is(h1, h2, h3, h4) { margin: 10px 0 6px; font-size: 13px; font-weight: 700; }
+.agent-message-agent code { padding: 1px 4px; border-radius: 4px; background: var(--muted); font-size: 12px; }
+.agent-message-agent pre { padding: 8px; border-radius: 6px; background: var(--muted); overflow-x: auto; }
+.agent-message-agent pre code { padding: 0; background: none; }
+.agent-message-agent a { color: var(--primary); text-decoration: underline; }
+.agent-message-agent table { border-collapse: collapse; font-size: 12px; }
+.agent-message-agent :is(th, td) { padding: 3px 6px; border: 1px solid var(--border); }
 .agent-mentions { display: flex; flex-wrap: wrap; gap: 3px; max-width: 100%; }
 .agent-message-user { align-self: flex-end; max-width: 88%; padding: 6px 10px; border-radius: 10px; background: var(--secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .agent-message-user[data-pending="true"] { opacity: .6; }

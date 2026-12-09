@@ -1,8 +1,10 @@
 import { ArrowUp, AtSign, ChevronDown, ChevronUp, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { readMessage, threadRows, type Mention } from "@yoophi/workbench-agent-chat";
 import { sessionNotePattern } from "../../../features/agent-chat";
 import type { Agent } from "./agent-models";
+
+const AgentMarkdown = lazy(() => import("./agent-markdown"));
 
 function UserMessage({ sent, pending }: { sent: string; pending?: boolean }) {
   const { text, mentions } = readMessage(sent, sessionNotePattern);
@@ -51,7 +53,7 @@ export function AgentChat({ agent, selected }: { agent: Agent; selected: Mention
           {agent.resumeFailure && <p className="agent-thread-note" title={agent.resumeFailure}>이전 대화를 이어가지 못해 새 대화로 시작했습니다.</p>}
           {rows.map(row => row.role === "user"
             ? <UserMessage key={row.key} sent={row.text} />
-            : <p key={row.key} className="agent-message-agent">{row.text}</p>)}
+            : <Suspense key={row.key} fallback={<p className="agent-message-agent">{row.text}</p>}><AgentMarkdown text={row.text} /></Suspense>)}
           {agent.queue.map((sent, index) => <UserMessage key={index} sent={sent} pending />)}
           {agent.asking.map(permission => (
             <div key={permission.id} className="agent-permission" role="group" aria-label={permission.title}>
