@@ -585,11 +585,12 @@ fn document_call(
                 .ok_or("target must be a node ID")?;
             let fields = arguments.as_object().unwrap();
             if fields.keys().any(|key| {
-                !matches!(key.as_str(), "source" | "target")
-                    && !EDGE_FIELDS.contains(&key.as_str())
+                !matches!(key.as_str(), "source" | "target") && !EDGE_FIELDS.contains(&key.as_str())
             }) || !EDGE_FIELDS.iter().any(|key| fields.contains_key(*key))
             {
-                return Err("Supply one or more supported edge routing or appearance fields.".into());
+                return Err(
+                    "Supply one or more supported edge routing or appearance fields.".into(),
+                );
             }
             let edge = document["edges"]
                 .as_array_mut()
