@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 export PROMPT_DAG_MCP_ADDR="${PROMPT_DAG_MCP_ADDR:-127.0.0.1:7439}"
 URL="http://$PROMPT_DAG_MCP_ADDR/mcp"
 
-pnpm --filter @yoophi/prompt-dag tauri build --debug --no-bundle
+pnpm --filter @yoophi/prompt-dag tauri build --debug --no-bundle --runner cargo-gc
 
 target/debug/prompt-dag &
 APP=$!

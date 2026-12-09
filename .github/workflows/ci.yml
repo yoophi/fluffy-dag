@@ -39,6 +39,9 @@ jobs:
       - name: Set up Rust
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
 
+      - name: Install cargo-gc
+        uses: leostera/cargo-gc@v0.2
+
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
 
@@ -52,8 +55,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test frontend and Rust workspace
-        # CI has no cargo-gc, so it runs plain cargo
-        run: pnpm --filter @yoophi/prompt-dag test && cargo test --locked --workspace
+        run: pnpm test
 
       - name: Build frontend
         run: pnpm build
