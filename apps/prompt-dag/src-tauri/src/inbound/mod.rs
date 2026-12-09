@@ -54,6 +54,26 @@ pub async fn open_dag(app: AppHandle) -> Result<Option<OpenedDocument>, String> 
     .map_err(|error| error.to_string())?
 }
 
+/// The file each window opened from Finder or `open -a` should load, keyed by window label.
+#[derive(Default)]
+pub struct LaunchFiles(pub std::sync::Mutex<std::collections::HashMap<String, PathBuf>>);
+
+/// Hands a window its launch file once, so a reload keeps the live document instead.
+#[tauri::command]
+pub fn launch_dag(
+    window: tauri::WebviewWindow,
+    files: tauri::State<LaunchFiles>,
+) -> Result<Option<OpenedDocument>, String> {
+    let Some(path) = files.0.lock().unwrap().remove(window.label()) else {
+        return Ok(None);
+    };
+    let document = open_document(&FileStore::new(path.clone()))?;
+    Ok(Some(OpenedDocument {
+        document: DocumentData::from(&document),
+        path: path.to_string_lossy().into_owned(),
+    }))
+}
+
 #[tauri::command]
 pub async fn save_dag(
     app: AppHandle,

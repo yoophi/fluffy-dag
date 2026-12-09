@@ -37,6 +37,22 @@ fn open_document_window(app: &AppHandle) -> tauri::Result<String> {
     Ok(id)
 }
 
+/// Files handed to the app before its windows exist.
+#[derive(Default)]
+struct PendingFiles(std::sync::Mutex<Vec<std::path::PathBuf>>);
+
+/// Opens a window that loads `path` instead of the starter document.
+fn open_file_window(app: &AppHandle, path: std::path::PathBuf) {
+    if let Err(error) = open_document_window(app).map(|id| {
+        app.state::<inbound::LaunchFiles>().0.lock().unwrap().insert(id, path)
+    }) {
+        app.dialog()
+            .message(error.to_string())
+            .title("문서를 열 수 없습니다")
+            .show(|_| {});
+    }
+}
+
 /// Lets the MCP adapter open, close and raise the app's native windows.
 struct AppWindows(AppHandle);
 
@@ -109,6 +125,8 @@ const MCP_ADDR: &str = if cfg!(dev) {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(inbound::LaunchFiles::default())
+        .manage(PendingFiles::default())
         .menu(|app| {
             let menu = Menu::default(app)?;
             let item = MenuItem::with_id(
@@ -161,7 +179,14 @@ fn main() {
                 listener.local_addr()?
             )));
             app.manage(inbound::agent::Desktop::new(app.handle())?);
-            open_document_window(app.handle())?;
+            // a launch from Finder or `open -a` delivers its files before setup; open those instead of the starter
+            let files = std::mem::take(&mut *app.state::<PendingFiles>().0.lock().unwrap());
+            if files.is_empty() {
+                open_document_window(app.handle())?;
+            }
+            for path in files {
+                open_file_window(app.handle(), path);
+            }
             tauri::async_runtime::spawn(async move {
                 let listener = tokio::net::TcpListener::from_std(listener).unwrap();
                 axum::serve(listener, router).await.unwrap();
@@ -170,6 +195,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             inbound::open_dag,
+            inbound::launch_dag,
             inbound::save_dag,
             inbound::live_dag,
             inbound::sync_dag,
@@ -183,6 +209,15 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build PromptDAG")
         .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                let paths = urls.iter().filter_map(|url| url.to_file_path().ok());
+                if _app.try_state::<Arc<DocumentWindows>>().is_some() {
+                    paths.for_each(|path| open_file_window(_app, path));
+                } else {
+                    _app.state::<PendingFiles>().0.lock().unwrap().extend(paths);
+                }
+            }
             if matches!(_event, tauri::RunEvent::Exit) {
                 tauri::async_runtime::block_on(_app.state::<inbound::agent::Desktop>().shutdown());
             }

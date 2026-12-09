@@ -7,6 +7,11 @@ export function openDocument() {
   return invoke<{ document: Dag; path: string } | null>("open_dag");
 }
 
+/** The file this window was opened with from Finder or `open -a`, once. */
+export function launchDocument() {
+  return invoke<{ document: Dag; path: string } | null>("launch_dag");
+}
+
 export function saveDocument(documentId: string, forkId: string) {
   return invoke<(AgentDocument & { path: string; savedDocument?: Dag }) | null>("save_dag", { documentId, forkId });
 }

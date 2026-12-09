@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   showsProgress, alignNodes, applyAgentDocument, documentBinding, sameCanvas, boxOf, distributeNodes, snapToGuides, type Alignment, type Guides,
   emptyRun, visibleRun, onCloseWindow, replyToClose, type CloseWindowRequest, getRunState, onRunState, setRunMode,
-  connectionPort, boundary, changedNodes, collapse, composePrompt, createsCycle, defaultBlockColor, expand, holds, isGhost, lastSerial, renameNode, stackVertically, fromDag, listTemplates, liveDocument, maxNodes, onAgentDocument, openDocument, saveDocument, switchDocument, syncDocument,
+  connectionPort, boundary, changedNodes, collapse, composePrompt, createsCycle, defaultBlockColor, expand, holds, isGhost, lastSerial, renameNode, stackVertically, fromDag, launchDocument, listTemplates, liveDocument, maxNodes, onAgentDocument, openDocument, saveDocument, switchDocument, syncDocument,
   starter, starterName, toDag, type Branch, type Dag, type DagEdge, type DagNode, type EdgeShape, type Kind, type Status,
 } from "../../../entities/dag";
 
@@ -277,6 +277,8 @@ export function useEditor() {
         }
         attached.current = true;
         setLinked(true);
+        const launched = saved ? null : await launchDocument();
+        if (launched && active()) await replace(launched.document, launched.path);
       },
       (cause) => setError(String(cause)),
     );
