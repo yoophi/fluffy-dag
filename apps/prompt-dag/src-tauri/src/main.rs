@@ -44,7 +44,11 @@ struct PendingFiles(std::sync::Mutex<Vec<std::path::PathBuf>>);
 /// Opens a window that loads `path` instead of the starter document.
 fn open_file_window(app: &AppHandle, path: std::path::PathBuf) {
     if let Err(error) = open_document_window(app).map(|id| {
-        app.state::<inbound::LaunchFiles>().0.lock().unwrap().insert(id, path)
+        app.state::<inbound::LaunchFiles>()
+            .0
+            .lock()
+            .unwrap()
+            .insert(id, path)
     }) {
         app.dialog()
             .message(error.to_string())
