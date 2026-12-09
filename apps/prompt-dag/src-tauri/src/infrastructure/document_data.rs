@@ -1,5 +1,6 @@
 use crate::domain::{
-    Block, Branch, Dag, Edge, Kind, Node, NodeBorder, Shape, Side, Status, TextStyle, Workspace,
+    Block, Branch, Dag, Edge, Kind, Node, NodeBorder, Shape, Side, Status, StrokeStyle, TextStyle,
+    Workspace,
 };
 use serde::{Deserialize, Serialize};
 
@@ -144,6 +145,20 @@ fn is_todo(status: &Status) -> bool {
 struct EdgeData {
     source: String,
     target: String,
+    #[serde(
+        rename = "strokeWidth",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    stroke_width: Option<f64>,
+    #[serde(
+        rename = "strokeStyle",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    stroke_style: Option<StrokeStyle>,
+    #[serde(rename = "arrowSize", default, skip_serializing_if = "Option::is_none")]
+    arrow_size: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     branch: Option<BranchValue>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -247,6 +262,9 @@ impl From<DocumentData> for Dag {
                     bend: edge.bend.map(|point| (point.x, point.y)),
                     shape: edge.shape,
                     source_side: edge.source_side,
+                    stroke_width: edge.stroke_width,
+                    stroke_style: edge.stroke_style,
+                    arrow_size: edge.arrow_size,
                     source_slot: edge.source_slot,
                     target_slot: edge.target_slot,
                     target_side: edge.target_side,
@@ -313,6 +331,9 @@ impl From<&Dag> for DocumentData {
                     bend: edge.bend.map(|(x, y)| PointData { x, y }),
                     shape: edge.shape,
                     source_side: edge.source_side,
+                    stroke_width: edge.stroke_width,
+                    stroke_style: edge.stroke_style,
+                    arrow_size: edge.arrow_size,
                     source_slot: edge.source_slot,
                     target_slot: edge.target_slot,
                     target_side: edge.target_side,

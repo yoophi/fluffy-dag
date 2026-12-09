@@ -139,7 +139,10 @@ export function BendEdge(props: EdgeProps<DagEdge>) {
   return (
     <>
       <g data-taken={taken} data-finished={finished} data-touching={touching} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-        <BaseEdge id={id} path={path} markerEnd={markerEnd} />
+        <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{
+          strokeWidth: data?.strokeWidth,
+          strokeDasharray: data?.strokeStyle && (data.strokeStyle === "dashed" ? "5 4" : "none"),
+        }} />
       </g>
       <EdgeLabelRenderer>
         {run.active && label && (

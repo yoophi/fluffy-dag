@@ -9,7 +9,7 @@ type Point = { x: number; y: number };
 export type EdgeShape = "straight" | "step";
 export type Side = "top" | "right" | "bottom" | "left";
 export type PortSlot = -1 | 0 | 1;
-type EdgeLayout = { bend?: Point; shape?: EdgeShape; sourceSide?: Side; targetSide?: Side; sourceSlot?: PortSlot; targetSlot?: PortSlot };
+type EdgeLayout = { strokeWidth?: number; strokeStyle?: "solid" | "dashed"; arrowSize?: number; bend?: Point; shape?: EdgeShape; sourceSide?: Side; targetSide?: Side; sourceSlot?: PortSlot; targetSlot?: PortSlot };
 export type DagEdge = Edge<EdgeLayout & { maxLoops?: number }, "bend">;
 
 /** The two exits of a condition. (Version 1 called them yes and no, which YAML 1.1 tools read as booleans.) */
