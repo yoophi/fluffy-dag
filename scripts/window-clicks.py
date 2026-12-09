@@ -109,6 +109,13 @@ def exercise_window(driver, path):
     path.unlink()
     by_text("button", "저장").click()
     wait.until(lambda _: path.is_file() and path.read_bytes() == saved)
+    # A canvas overlay used to intercept this pointer click, even when the button was visible.
+    by_text("button", "반복 추가").click()
+    wait.until(lambda _: by_text("button", "편집")).click()
+    back = wait.until(lambda _: by_text("button", "돌아가기"))
+    by_text("button", "작업 추가").click()
+    back.click()
+    wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, ".editor-inside"))
     print("Window clicks passed: context menu, drag selection, and YAML save/open round trip.")
 
 
