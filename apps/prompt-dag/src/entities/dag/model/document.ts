@@ -186,7 +186,7 @@ function withoutNotes(dag: Dag): Dag {
  * A stack reads top to bottom, so the chosen nodes must start with a single step and finish on a single step;
  * otherwise the reason comes back as text.
  */
-export function stackVertically(whole: Dag, ids: Set<string>): Dag | string {
+export function stackVertically(whole: Dag, ids: Set<string>, measured = new Map<string, DagNode["measured"]>()): Dag | string {
   const dag = withoutNotes({
     ...whole,
     nodes: whole.nodes.filter((node) => ids.has(node.id)),
@@ -223,25 +223,42 @@ export function stackVertically(whole: Dag, ids: Set<string>): Dag | string {
     column.set(node.id, columns++);
     place(node.id);
   }
-  // a step sits one row below whatever it waits for, except a sideways branch, which stays level with its origin
-  const row = new Map<string, number>();
+  const dimensions = new Map(dag.nodes.map(node => {
+    const actual = measured.get(node.id);
+    const [width, height] = sizes[node.kind ?? "task"];
+    return [node.id, { width: actual?.width ?? node.width ?? width, height: actual?.height ?? node.height ?? height }];
+  }));
+  const widths = Array<number>(columns).fill(sizes.subdag[0]);
+  for (const [id, col] of column) widths[col] = Math.max(widths[col], dimensions.get(id)!.width);
+  let x = left;
+  const centers = widths.map(width => {
+    const center = x + width / 2;
+    x += width + 60;
+    return center;
+  });
+  const gap = 2 * 12; // Two em at the canvas node text size, in unscaled graph coordinates.
+  const y = new Map<string, number>();
   for (const node of topoSort(dag)) {
-    row.set(node.id, Math.max(0, ...forward
-      .filter((edge) => edge.target === node.id)
-      .map((edge) => row.get(edge.source)! + (beside.get(node.id) === edge.source ? 0 : 1))));
+    y.set(node.id, Math.max(top, ...forward.filter(edge => edge.target === node.id).map(edge =>
+      y.get(edge.source)! + (beside.get(node.id) === edge.source ? 0 : dimensions.get(edge.source)!.height + gap))));
   }
   return {
     ...whole,
-    nodes: whole.nodes.map((node) => column.has(node.id)
+    nodes: whole.nodes.map(node => column.has(node.id)
       ? {
         ...node,
         thenDown: node.kind === "condition" || undefined,
-        x: left + column.get(node.id)! * 280 + (sizes.subdag[0] - sizes[node.kind ?? "task"][0]) / 2,
-        y: top + row.get(node.id)! * 130,
+        x: centers[column.get(node.id)!] - dimensions.get(node.id)!.width / 2,
+        y: y.get(node.id)!,
       }
       : node),
-    // a dragged line position belonged to the old layout
-    edges: whole.edges.map((edge) => dag.edges.includes(edge) ? { ...edge, bend: undefined } : edge),
+    edges: whole.edges.map(edge => {
+      if (!dag.edges.includes(edge)) return edge;
+      if (!edge.back && column.get(edge.source) === column.get(edge.target) && y.get(edge.target)! > y.get(edge.source)!) {
+        return { ...edge, sourceSide: "bottom", targetSide: "top", sourceSlot: undefined, targetSlot: undefined, bend: undefined };
+      }
+      return { ...edge, bend: undefined };
+    }),
   };
 }
 
