@@ -52,7 +52,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test frontend and Rust workspace
-        run: pnpm test
+        # CI has no cargo-gc, so it runs plain cargo
+        run: pnpm --filter @yoophi/prompt-dag test && cargo test --locked --workspace
 
       - name: Build frontend
         run: pnpm build
