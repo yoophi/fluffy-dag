@@ -18,6 +18,7 @@ import { useEditor } from "../../../features/edit-dag";
 import { useDocumentAgent } from "../../../features/agent-chat";
 import { AgentBar } from "./agent-bar";
 import { AgentChat } from "./agent-chat";
+import { NodeLinkButton, NodeLinkField } from "./node-link";
 import { CanvasControls } from "./canvas-controls";
 import { SettingsDialog } from "./settings-dialog";
 import "./editor-page.css";
@@ -33,6 +34,7 @@ function resizable(Content: React.ComponentType<NodeProps<DagNode>>) {
   return function ResizableNode(props: NodeProps<DagNode>) {
     return <>
       <NodeResizer isVisible={props.selected && props.draggable} minWidth={24} minHeight={24} />
+      {props.data.link && <NodeLinkButton link={props.data.link} />}
       <Content {...props} />
     </>;
   };
@@ -741,6 +743,9 @@ export function EditorPage() {
                     onChange={(event) => editor.updateSelected({ label: event.target.value })}
                   />
                 </label>
+                <NodeLinkField key={JSON.stringify([editor.selected.id, editor.selected.data.link])}
+                  link={editor.selected.data.link} disabled={editor.locked}
+                  onCommit={link => editor.updateSelected({ link })} />
                 <label>
                   {{ condition: "판단 기준", subdag: "설명", context: "가이드 텍스트", note: "메모 (프롬프트에 들어가지 않음)", text: "본문 (프롬프트에 들어가지 않음)" }[editor.selected.type ?? ""] ?? "프롬프트"}
                   <textarea

@@ -108,12 +108,26 @@ pub struct NodeBorder {
     pub style: StrokeStyle,
 }
 
+pub fn parse_node_link(link: &str) -> Result<url::Url, &'static str> {
+    const ERROR: &str = "Node links must be absolute HTTP or HTTPS URLs.";
+    let (scheme, rest) = link.split_once("://").ok_or(ERROR)?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || rest.is_empty()
+        || rest.starts_with('/')
+        || link.contains(|ch: char| ch.is_whitespace() || ch.is_control() || ch == '\\')
+    {
+        return Err(ERROR);
+    }
+    url::Url::parse(link).map_err(|_| ERROR)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
     pub id: String,
     pub kind: Kind,
     pub title: String,
     pub prompt: String,
+    pub link: Option<String>,
     pub x: f64,
     pub y: f64,
     /// The nested DAG of a `Kind::Subdag` node, shown as one box.
@@ -273,6 +287,9 @@ impl Dag {
         let mut conditions = HashSet::new();
         let mut notes = HashSet::new();
         for node in &self.nodes {
+            if let Some(link) = &node.link {
+                parse_node_link(link)?;
+            }
             if node.border.is_some_and(|border| border.width > 5) {
                 return Err("Node border width must be between 0 and 5 pixels.");
             }

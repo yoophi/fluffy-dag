@@ -192,6 +192,7 @@ mod tests {
             let mut document = parse(
                 r#"{"version":1,"nodes":[{"id":"g","kind":"subdag","x":0,"y":0,"title":"nested","dag":{"nodes":[],"edges":[]}}],"edges":[]}"#,
             );
+            document.nodes[0].link = Some("https://example.org/guide?q=한글#intro".into());
             document.ensure_document_id();
             let binding = document.document_id.clone();
             document.ensure_document_id();

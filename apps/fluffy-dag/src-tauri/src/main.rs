@@ -126,6 +126,15 @@ const MCP_ADDR: &str = if cfg!(dev) {
     "127.0.0.1:7438"
 };
 
+#[tauri::command]
+async fn open_node_link(link: String) -> Result<(), String> {
+    let url = domain::parse_node_link(&link)?;
+    tauri::async_runtime::spawn_blocking(move || open::that_detached(url.as_str()))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -200,6 +209,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            open_node_link,
             inbound::open_dag,
             inbound::launch_dag,
             inbound::save_dag,

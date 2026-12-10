@@ -109,6 +109,7 @@ fn tools() -> Value {
                                 "dag": { "type": "object", "description": "subdag only: the nested DAG, an object with its own `nodes` and `edges` in this same shape. Inner positions are relative to this node." },
                                 "each": { "type": "string", "description": "subdag only: what it repeats over, e.g. \"each open GitHub issue\" or, after a step that fetches them, \"each fetched issue\". The inner steps then run once for every item." },
                                 "title": { "type": "string", "description": "Short name of the step, at most 160 characters." },
+                                "link": { "type": ["string", "null"], "description": "Absolute HTTP or HTTPS URL. Send null to clear it." },
                                 "prompt": { "type": "string", "description": "What the agent should do in this step; for a condition, how to decide." },
                                 "color": { "type": "string", "description": "The node's own background, #rrggbb. Omit for the default." },
                                 "status": { "enum": ["todo", "doing", "done"], "description": "How far the step is; defaults to todo." },
@@ -167,6 +168,7 @@ fn tools() -> Value {
                 "properties": {
                     "id": { "type": "string", "description": "Optional; the next free `T-n` is given when omitted, and returned." },
                     "title": { "type": "string" },
+                    "link": { "type": ["string", "null"], "description": "Absolute HTTP or HTTPS URL. Send null to clear it." },
                     "prompt": { "type": "string" },
                     "kind": { "enum": ["task", "condition", "context", "note", "text"], "description": "Defaults to task." },
                     "style": { "enum": ["title", "body", "caution"], "description": "text only, and required there: a heading, plain body text, or a highlighted warning." },
@@ -186,6 +188,7 @@ fn tools() -> Value {
                 "properties": {
                     "id": { "type": "string" },
                     "title": { "type": "string" },
+                    "link": { "type": ["string", "null"], "description": "Absolute HTTP or HTTPS URL. Send null to clear it." },
                     "prompt": { "type": "string" },
                     "kind": { "enum": ["task", "condition", "context", "note", "text"] },
                     "style": { "enum": ["title", "body", "caution", null], "description": "text only; send null when turning a text node into another kind." },
@@ -958,6 +961,40 @@ mod tests {
     fn read(live: &WindowTools) -> Value {
         let result = tool(live, "get_dag", json!({}));
         serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn node_links_can_be_created_replaced_and_cleared() {
+        let live = server();
+        let add = tool(
+            &live,
+            "add_node",
+            json!({"id":"docs","title":"Docs","link":"http://example.org"}),
+        );
+        assert_eq!(add["isError"], false);
+        let update = |fields: Value| tool(&live, "update_node", fields);
+        let node = || read(&live)["dag"]["nodes"][0].clone();
+        assert_eq!(node()["link"], "http://example.org");
+        assert_eq!(
+            update(json!({"id":"docs","link":"https://example.org/a?q=1#b"}))["isError"],
+            false
+        );
+        assert_eq!(
+            update(json!({"id":"docs","title":"Guide"}))["isError"],
+            false
+        );
+        for invalid in [
+            "file:///tmp/doc",
+            "javascript:alert(1)",
+            "//example.org",
+            "https://",
+            "http:///doc",
+        ] {
+            assert_eq!(update(json!({"id":"docs","link":invalid}))["isError"], true);
+        }
+        assert_eq!(node()["link"], "https://example.org/a?q=1#b");
+        assert_eq!(update(json!({"id":"docs","link":null}))["isError"], false);
+        assert!(node().get("link").is_none());
     }
 
     #[test]

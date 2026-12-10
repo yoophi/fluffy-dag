@@ -2,7 +2,7 @@ import { Position, type Edge, type Node } from "@xyflow/react";
 
 /** A step, or a background block (`type: "block"`) that only carries a label and a colour. */
 export type NodeBorder = { width: number; style: "solid" | "dashed" };
-export type DagNode = Node<{ border?: NodeBorder; label: string; prompt: string; color?: string; members?: string[]; locked?: boolean; dag?: Dag; each?: string; style?: TextStyle; thenDown?: boolean; status?: Status }>;
+export type DagNode = Node<{ link?: string; border?: NodeBorder; label: string; prompt: string; color?: string; members?: string[]; locked?: boolean; dag?: Dag; each?: string; style?: TextStyle; thenDown?: boolean; status?: Status }>;
 type Point = { x: number; y: number };
 /** `bend` is where the user dragged the line's grip, as an offset from the midpoint between its two ends. */
 /** How a line is drawn; a curve when left out. `step` turns at right angles. */
@@ -33,7 +33,7 @@ export const statusLabels: Record<Status, string> = { doing: "진행 중", done:
  * A `note` is a remark for whoever looks at the canvas: it has no lines and nothing of it reaches the prompt.
  * A `text` node is display text set as a heading, body text or a warning (`style`); like a note, it stays off the prompt.
  */
-type Step = { border?: NodeBorder; width?: number; height?: number; id: string; kind?: Kind; title: string; prompt: string; x: number; y: number; dag?: Dag; each?: string; style?: TextStyle; color?: string; thenDown?: boolean; status?: Status };
+type Step = { link?: string; border?: NodeBorder; width?: number; height?: number; id: string; kind?: Kind; title: string; prompt: string; x: number; y: number; dag?: Dag; each?: string; style?: TextStyle; color?: string; thenDown?: boolean; status?: Status };
 /**
  * `back` marks a condition branch that returns to an earlier step; it is a loop, so ordering and cycle checks skip it.
  * `maxLoops` caps how often that loop may be taken before the agent must stop and report.
@@ -68,7 +68,7 @@ export function toDag(nodes: DagNode[], edges: DagEdge[]): Dag {
     nodes: nodes.filter((node) => node.type !== "block" && !isGhost(node.id)).map((node) => ({
       id: node.id, width: node.width, height: node.height, kind: node.type === "condition" || node.type === "subdag" || node.type === "context" || node.type === "note" || node.type === "text" ? node.type : undefined,
       style: node.type === "text" ? node.data.style ?? "body" : undefined,
-      dag: node.data.dag, each: node.type === "subdag" ? node.data.each?.trim() || undefined : undefined, color: node.data.color, border: node.data.border, thenDown: node.data.thenDown || undefined, status: node.data.status, title: node.data.label, prompt: node.data.prompt, x: node.position.x, y: node.position.y,
+      link: node.data.link, dag: node.data.dag, each: node.type === "subdag" ? node.data.each?.trim() || undefined : undefined, color: node.data.color, border: node.data.border, thenDown: node.data.thenDown || undefined, status: node.data.status, title: node.data.label, prompt: node.data.prompt, x: node.position.x, y: node.position.y,
     })),
     edges: edges.filter((edge) => !isGhost(edge.source) && !isGhost(edge.target)).map(({ source, target, sourceHandle, animated, data }) => ({
       source, target, branch: (sourceHandle as Branch | null) ?? undefined, back: animated || undefined, ...data,
@@ -117,7 +117,7 @@ export function fromDag(dag: Dag): { nodes: DagNode[]; edges: DagEdge[] } {
       type: node.kind ?? "task",
       width: node.width, height: node.height,
       position: { x: node.x, y: node.y },
-      data: { label: node.title, prompt: node.prompt, dag: node.dag, each: node.each, style: node.style, color: node.color, border: node.border, thenDown: node.thenDown, status: node.status },
+      data: { label: node.title, prompt: node.prompt, link: node.link, dag: node.dag, each: node.each, style: node.style, color: node.color, border: node.border, thenDown: node.thenDown, status: node.status },
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
       // held by a locked block: clicks fall through to the block, which carries the node along

@@ -316,3 +316,19 @@ p.agent-message-agent { white-space: pre-wrap; }
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.node-link-button {
+  position: absolute;
+  z-index: 1;
+  bottom: -8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}

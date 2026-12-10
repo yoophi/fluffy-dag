@@ -96,6 +96,8 @@ struct NodeData {
     title: String,
     #[serde(default)]
     prompt: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link: Option<String>,
     x: f64,
     y: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,6 +240,7 @@ impl From<DocumentData> for Dag {
                     kind: node.kind,
                     title: node.title,
                     prompt: node.prompt,
+                    link: node.link,
                     x: node.x,
                     y: node.y,
                     dag: node.dag.map(Dag::from),
@@ -306,6 +309,7 @@ impl From<&Dag> for DocumentData {
                     kind: node.kind,
                     title: node.title.clone(),
                     prompt: node.prompt.clone(),
+                    link: node.link.clone(),
                     x: node.x,
                     y: node.y,
                     dag: node.dag.as_ref().map(DocumentData::from),
