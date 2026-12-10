@@ -1,4 +1,5 @@
-@import "@yoophi/ui/globals.css";
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
 @import "@yoophi/app-kit-tokens/tokens.css";
 @import "@yoophi/app-kit-react/desktop.css";
 @import "@yoophi/app-kit-react/panels.css";
@@ -11,6 +12,9 @@
 }
 
 @layer base {
+  * { border-color: var(--border); }
+  html { font-family: "Geist Variable", sans-serif; }
+  body { background: var(--background); color: var(--foreground); }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
