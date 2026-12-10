@@ -20,7 +20,7 @@ const loop: Dag = {
 const samples: Dag[] = [starter, loop, {
   version: 2,
   nodes: [
-    node("rule", "규칙", { kind: "context" }), node("a", "준비"),
+    node("rule", "규칙", { kind: "context", link: "https://example.com/guide" }), node("a", "준비"),
     node("g", "묶음", { kind: "subdag", dag: loop }), node("z", "마무리"),
   ],
   edges: [{ source: "rule", target: "a" }, { source: "a", target: "g" }, { source: "g", target: "z" }],
