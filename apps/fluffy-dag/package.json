@@ -14,8 +14,8 @@
   "dependencies": {
     "@tauri-apps/api": "~2.12.0",
     "@xyflow/react": "^12",
-    "@yoophi/app-kit-react": "file:../../vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz",
-    "@yoophi/app-kit-tokens": "file:../../vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz",
+    "@yoophi/app-kit-react": "file:../../vendor/app-kit/yoophi-app-kit-react-2026.12.2.tgz",
+    "@yoophi/app-kit-tokens": "file:../../vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz",
     "@yoophi/ui": "workspace:*",
     "@yoophi/workbench-agent-chat": "workspace:*",
     "@yoophi/workbench-client": "workspace:*",

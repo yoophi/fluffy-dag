@@ -17,11 +17,11 @@ importers:
         specifier: ^12
         version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@yoophi/app-kit-react':
-        specifier: file:../../vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz
-        version: file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz)(react@19.3.1)
+        specifier: file:../../vendor/app-kit/yoophi-app-kit-react-2026.12.2.tgz
+        version: file:vendor/app-kit/yoophi-app-kit-react-2026.12.2.tgz(@types/react@19.3.3)(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@yoophi/app-kit-tokens':
-        specifier: file:../../vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz
-        version: file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz
+        specifier: file:../../vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz
+        version: file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz
       '@yoophi/ui':
         specifier: workspace:*
         version: link:../../vendor/agentic-workspace/packages/ui
@@ -1749,16 +1749,16 @@ packages:
   '@xyflow/system@0.0.84':
     resolution: {integrity: sha512-96zfGFjH3oZ3T0MRdH4gJ0SlXuCIxbBuHVevZ4xry5UTxqjzjt010+LRdholgepq7jhrcaz1JNtzrETscwnkEA==}
 
-  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz':
-    resolution: {integrity: sha512-BRn3Cap/aLMobPH7D9tU4BZmQ8tsGNjYhkd0eJfu4wI1GRNc93ChOW8Ubf9CL0vG2QMMh3Nu0TMpBRJoV9FaiQ==, tarball: file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz}
-    version: 2026.12.0
+  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-2026.12.2.tgz':
+    resolution: {integrity: sha512-iMzSa+yhYIKdARpZINwMG7hATlVCRKqyyoIjtyEW1Qt5u3cV6iq4zEFvNSBATc8xoHxZdO8Zk5FfflsK9L2KiA==, tarball: file:vendor/app-kit/yoophi-app-kit-react-2026.12.2.tgz}
+    version: 2026.12.2
     peerDependencies:
-      '@yoophi/app-kit-tokens': 2026.12.0
+      '@yoophi/app-kit-tokens': 2026.12.2
       react: ^19.0.0
 
-  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz':
-    resolution: {integrity: sha512-UrpExHprQEME3hl2S5QbO+ErNQfZBH0NPl/PWGO2XYfpVslKdrL7iwRQ6azMA1uFPFq1Nlm0Ld2OwtUIT4KyTQ==, tarball: file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz}
-    version: 2026.12.0
+  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz':
+    resolution: {integrity: sha512-q6kNfbvqhVQlz9MUmkIMqhLSQFwO0Q6zbLN+4ue023KiSleVmH1xsjm78n8Y3fM9+Rpkjej7AMfeHBoVupPqNQ==, tarball: file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz}
+    version: 2026.12.2
 
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
@@ -4942,12 +4942,19 @@ snapshots:
       d3-selection: 3.0.1
       d3-zoom: 3.0.1
 
-  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-2026.12.0.tgz(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz)(react@19.3.1)':
+  '@yoophi/app-kit-react@file:vendor/app-kit/yoophi-app-kit-react-2026.12.2.tgz(@types/react@19.3.3)(@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@yoophi/app-kit-tokens': file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz
+      '@radix-ui/react-slot': 1.5.0(@types/react@19.3.3)(react@19.3.1)
+      '@yoophi/app-kit-tokens': file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz
+      class-variance-authority: 0.7.1
+      clsx: 2.1.1
       react: 19.3.1
+      react-resizable-panels: 4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    transitivePeerDependencies:
+      - '@types/react'
+      - react-dom
 
-  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.0.tgz': {}
+  '@yoophi/app-kit-tokens@file:vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz': {}
 
   agent-base@7.1.4: {}
 

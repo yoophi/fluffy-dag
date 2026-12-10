@@ -1,6 +1,7 @@
 @import "@yoophi/ui/globals.css";
 @import "@yoophi/app-kit-tokens/tokens.css";
 @import "@yoophi/app-kit-react/desktop.css";
+@import "@yoophi/app-kit-react/panels.css";
 
 :root {
   --dag-selection: #285bbb;

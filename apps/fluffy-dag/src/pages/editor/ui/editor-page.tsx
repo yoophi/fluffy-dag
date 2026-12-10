@@ -1,7 +1,5 @@
-import { DocumentBar, Toolbar, IconButton, InspectorSection } from "@yoophi/app-kit-react";
-import { Button } from "@yoophi/ui/components/button";
-import { Input } from "@yoophi/ui/components/input";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/ui/components/resizable";
+import { Button, DocumentBar, IconButton, Input, InspectorSection, Toolbar } from "@yoophi/app-kit-react";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/app-kit-react/panels";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
