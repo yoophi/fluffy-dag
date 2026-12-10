@@ -55,3 +55,20 @@ test("the inspector commits valid URLs and removal, and keeps invalid input out 
     act(() => root.unmount());
   }
 });
+
+test("an unlinked node shows no URL and leaving the field empty does not create a link", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const commit = vi.fn();
+  try {
+    act(() => root.render(<NodeLinkField disabled={false} onCommit={commit} />));
+    const input = container.querySelector("input")!;
+    expect(input.value).toBe("");
+    expect(input.placeholder).not.toMatch(/https?:\/\//i);
+    act(() => { input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    expect(commit).not.toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+  }
+});

@@ -40,7 +40,7 @@ export function NodeLinkField({ link, disabled, onCommit }: {
 
   return <label>
     링크
-    <Input type="url" value={draft} disabled={disabled} placeholder="https://example.com"
+    <Input type="url" value={draft} disabled={disabled} placeholder="링크 없음"
       aria-invalid={invalid} aria-describedby={invalid ? "node-link-error" : undefined}
       onChange={event => setDraft(event.target.value)}
       onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
