@@ -106,7 +106,7 @@ mod tests {
             "",
         )
         .unwrap();
-        assert_eq!(plan.name, "PromptDAG 개선 계획");
+        assert_eq!(plan.name, "FluffyDAG 개선 계획");
         assert!(
             plan.document
                 .nodes

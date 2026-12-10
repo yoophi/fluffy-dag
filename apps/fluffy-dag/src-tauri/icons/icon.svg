@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- PromptDAG: one step fanning out to two and joining again, on the app's dark green -->
+  <!-- FluffyDAG: one step fanning out to two and joining again, on the app's dark green -->
   <rect x="64" y="64" width="896" height="896" rx="200" fill="#3a4f3e"/>
   <g fill="none" stroke="#f3e9c8" stroke-width="44" stroke-linecap="round">
     <path d="M 330 512 C 430 512 430 330 512 330"/>

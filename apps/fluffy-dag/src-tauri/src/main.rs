@@ -14,7 +14,7 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 
 fn document_window_title(id: &str) -> String {
-    format!("PromptDAG · {id}")
+    format!("FluffyDAG · {id}")
 }
 
 fn open_document_window(app: &AppHandle) -> tauri::Result<String> {
@@ -174,8 +174,10 @@ fn main() {
             let router = inbound::mcp_http::router(windows, AppWindows(app.handle().clone()));
 
             // bind here so a busy port fails the launch loudly instead of leaving a dead MCP endpoint
-            // PROMPT_DAG_MCP_ADDR moves it, for a second copy of the app or the smoke test
-            let address = std::env::var("PROMPT_DAG_MCP_ADDR").unwrap_or_else(|_| MCP_ADDR.into());
+            // FLUFFY_DAG_MCP_ADDR moves it, for a second copy of the app or the smoke test
+            let address = std::env::var("FLUFFY_DAG_MCP_ADDR")
+                .or_else(|_| std::env::var("PROMPT_DAG_MCP_ADDR"))
+                .unwrap_or_else(|_| MCP_ADDR.into());
             let listener = std::net::TcpListener::bind(address)?;
             listener.set_nonblocking(true)?;
             app.manage(inbound::agent::McpUrl(format!(
@@ -211,7 +213,7 @@ fn main() {
             inbound::agent::mcp_url
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build PromptDAG")
+        .expect("failed to build FluffyDAG")
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &_event {

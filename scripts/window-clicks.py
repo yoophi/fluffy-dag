@@ -191,12 +191,12 @@ def driver_ready(_):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "round-trip.dag.yaml"
-        env = dict(os.environ, PROMPT_DAG_E2E_DOCUMENT=str(path), PROMPT_DAG_MCP_ADDR="127.0.0.1:17438")
+        env = dict(os.environ, FLUFFY_DAG_E2E_DOCUMENT=str(path), FLUFFY_DAG_MCP_ADDR="127.0.0.1:17438")
         with subprocess.Popen(["tauri-driver"], env=env) as server:
             try:
                 WebDriverWait(server, 10).until(driver_ready)
                 options = ArgOptions()
-                options.set_capability("tauri:options", {"application": str(Path("target/debug/prompt-dag").resolve())})
+                options.set_capability("tauri:options", {"application": str(Path("target/debug/fluffy-dag").resolve())})
                 with webdriver.Remote(command_executor="http://127.0.0.1:4444", options=options) as driver:
                     exercise_window(driver, path)
                     try:

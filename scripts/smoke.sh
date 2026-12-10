@@ -7,12 +7,12 @@ set -eu
 cd "$(dirname "$0")/.."
 
 # its own port, so it can run next to an app that is already open
-export PROMPT_DAG_MCP_ADDR="${PROMPT_DAG_MCP_ADDR:-127.0.0.1:7439}"
-URL="http://$PROMPT_DAG_MCP_ADDR/mcp"
+export FLUFFY_DAG_MCP_ADDR="${FLUFFY_DAG_MCP_ADDR:-${PROMPT_DAG_MCP_ADDR:-127.0.0.1:7439}}"
+URL="http://$FLUFFY_DAG_MCP_ADDR/mcp"
 
-pnpm --filter @yoophi/prompt-dag tauri build --debug --no-bundle --runner cargo-gc
+pnpm --filter @yoophi/fluffy-dag tauri build --debug --no-bundle --runner cargo-gc
 
-target/debug/prompt-dag &
+target/debug/fluffy-dag &
 APP=$!
 trap 'kill "$APP" 2>/dev/null || true' EXIT
 

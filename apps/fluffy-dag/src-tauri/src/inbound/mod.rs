@@ -23,7 +23,7 @@ pub struct OpenedDocument {
 /// Window tests supply a temporary YAML path while exercising the normal open/save commands.
 fn document_path(pick: impl FnOnce() -> Option<FilePath>) -> Result<Option<PathBuf>, String> {
     #[cfg(feature = "window-e2e")]
-    if let Some(path) = std::env::var_os("PROMPT_DAG_E2E_DOCUMENT") {
+    if let Some(path) = std::env::var_os("FLUFFY_DAG_E2E_DOCUMENT") {
         return Ok(Some(path.into()));
     }
     pick()

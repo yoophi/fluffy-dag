@@ -1,5 +1,5 @@
 [package]
-name = "prompt-dag"
+name = "fluffy-dag"
 version = "2026.12.0"
 description = "Draw agentic coding prompts as a DAG and compose the prompt to run"
 edition = "2021"

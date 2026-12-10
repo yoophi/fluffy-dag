@@ -7,7 +7,7 @@ nodes:
   kind: context
   title: 설계 우선순위와 적용 범위
   prompt: >-
-    PromptDAG → fluffy-mind → my-scapple 순으로 기준을 선택한다. 공통 편집기 외곽과 조작의 일관성을 목표로 하며 앱마다 문서 모델과 캔버스 조작의 의미를 보존한다. 이 문서는 구현 계획이다.
+    FluffyDAG → fluffy-mind → my-scapple 순으로 기준을 선택한다. 공통 편집기 외곽과 조작의 일관성을 목표로 하며 앱마다 문서 모델과 캔버스 조작의 의미를 보존한다. 이 문서는 구현 계획이다.
     첫 파일럿의 소비 앱은 이 세 앱으로 한정한다.
   x: 0
   y: -88
@@ -15,7 +15,7 @@ nodes:
   kind: task
   title: 세 앱 기준 화면과 동작 기록
   prompt: >-
-    PromptDAG 6c0a0b6의 apps/prompt-dag/src/app/theme.css 및 pages/editor/ui, fluffy-mind ee8adf4의 apps/fluffy-mind/src/app/theme.css
+    FluffyDAG 6c0a0b6의 apps/prompt-dag/src/app/theme.css 및 pages/editor/ui, fluffy-mind ee8adf4의 apps/fluffy-mind/src/app/theme.css
     및 pages/editor/ui, my-scapple 574af0f의 src/styles.css 및 src/App.tsx를 출발점으로 한다. 구현 시 실제 HEAD를 기록한다. 같은 macOS 배율에서 빈 문서,
     선택, 편집, 미저장, 좁은 창을 캡처하고 Tab 순서·Esc·저장·실행 취소 동작을 적는다. 컴포넌트별 출처와 공통/고유 판정표를 산출한다.
   status: done
@@ -23,10 +23,10 @@ nodes:
   y: 40
 - id: tokens
   kind: task
-  title: PromptDAG 토큰을 기준으로 확정
+  title: FluffyDAG 토큰을 기준으로 확정
   prompt: >-
     두 앱에서 일치하는 배경 #f4f1e9, 본문 #223a34, 카드 #fdfcf8, 강조 #244f42, 포커스 #825e24, 기본 radius 0.4375rem과 Geist·Apple SD Gothic Neo
-    폰트 스택을 의미 기반 CSS 변수로 정의한다. PromptDAG의 --dag-active·--dag-condition-surface는 앱에 둔다. 포커스 CSS의 기본값과 편집기 내부 override를 실제 계산
+    폰트 스택을 의미 기반 CSS 변수로 정의한다. FluffyDAG의 --dag-active·--dag-condition-surface는 앱에 둔다. 포커스 CSS의 기본값과 편집기 내부 override를 실제 계산
     스타일로 확인한다. 시스템 대비와 한글 폰트 대체를 검사한다.
   status: done
   x: 224
@@ -35,7 +35,7 @@ nodes:
   kind: task
   title: 문서 바·도구 모음·속성 패널 경계
   prompt: >-
-    공통 후보는 문서 제목/저장 상태, 열기·저장 버튼, 아이콘 버튼, 구분선, 검색 입력, 패널 제목과 빈 상태다. 문서 바는 PromptDAG의 52px 최소 높이·좌우 16px·sidebar 배경을 기본으로 시험한다.
+    공통 후보는 문서 제목/저장 상태, 열기·저장 버튼, 아이콘 버튼, 구분선, 검색 입력, 패널 제목과 빈 상태다. 문서 바는 FluffyDAG의 52px 최소 높이·좌우 16px·sidebar 배경을 기본으로 시험한다.
     fluffy-mind의 58px 카드 배경과 긴 제목 줄바꿈은 좁은 창에서 비교하고 필요한 레이아웃 옵션만 채택한다. 인스펙터 섹션과 접기·초점 복귀는 fluffy-mind를 보조 기준으로 검토한다. 앱이 슬롯과
     콜백으로 명령·문구·단축키를 공급한다.
   status: done
@@ -45,7 +45,7 @@ nodes:
   kind: task
   title: 캔버스와 문서 모델의 소유권
   prompt: >-
-    PromptDAG는 실행/분기/루프/서브 DAG, 포트·에지, 에이전트 상태와 DAG 문서 포맷을 소유한다. fluffy-mind는 부모·자식 관계, 아웃라인, Markdown 노트, 작업 진행 집계와 재배치를
+    FluffyDAG는 실행/분기/루프/서브 DAG, 포트·에지, 에이전트 상태와 DAG 문서 포맷을 소유한다. fluffy-mind는 부모·자식 관계, 아웃라인, Markdown 노트, 작업 진행 집계와 재배치를
     소유한다. my-scapple은 자유 좌표, 더블클릭 노트, 드래그 연결과 방향키 조합, 크기 조절·다중 선택·Scapple 가져오기/내보내기를 소유한다. 확대/축소/화면 맞춤 버튼은 표현과 접근성 레이블만 공유하고
     카메라·선택·undo 처리는 각 엔진에 위임한다. 노트에 사용자가 지정한 색과 저장된 좌표는 데이터로 보존한다.
   status: done
@@ -82,7 +82,7 @@ nodes:
   y: 40
 - id: dag
   kind: task
-  title: "① PromptDAG에서 기준 검증"
+  title: "① FluffyDAG에서 기준 검증"
   prompt: >-
     첫 소비자로 토큰과 문서 바·툴바를 연결한다. 기존 선택선과 조건 색상은 전용 토큰에 남긴다. 같은 샘플 DAG에서 노드 연결, 분기, 실행 모드, 저장·재열기와 MCP의 창별 문서 연결을 확인한다. 기준 화면과의
     의도하지 않은 차이가 없을 때 기준 버전을 고정한다.
@@ -93,7 +93,7 @@ nodes:
   kind: task
   title: "② fluffy-mind에서 확장 검증"
   prompt: >-
-    같은 버전으로 중복 theme.css를 대체하고 문서 바·노드 인스펙터의 공통 부분을 연결한다. 긴 제목이나 패널 오버플로 등 PromptDAG에 없는 사례는 Storybook fixture로 추가한다. 가지 이동·아웃라인
+    같은 버전으로 중복 theme.css를 대체하고 문서 바·노드 인스펙터의 공통 부분을 연결한다. 긴 제목이나 패널 오버플로 등 FluffyDAG에 없는 사례는 Storybook fixture로 추가한다. 가지 이동·아웃라인
     선택 동기화, 작업 상태 집계, Markdown 편집 후 포커스와 저장을 확인한다. 두 앱에서 유효한 패턴만 기본 API에 반영한다.
   status: done
   x: 1344
@@ -102,7 +102,7 @@ nodes:
   kind: task
   title: "③ my-scapple 외곽과 도구 정렬"
   prompt: >-
-    기존 82px 헤더, Avenir 본문, --line/--green/--paper와 전역 button 규칙부터 교체한다. 문서 제목·미저장 표시·파일 버튼은 PromptDAG 문서 바에, 선택 노트 속성의 섹션
+    기존 82px 헤더, Avenir 본문, --line/--green/--paper와 전역 button 규칙부터 교체한다. 문서 제목·미저장 표시·파일 버튼은 FluffyDAG 문서 바에, 선택 노트 속성의 섹션
     구성은 fluffy-mind에 맞춘다. 브랜드 마크와 보드의 종이 표현은 대비 검증 후 앱별 슬롯/토큰으로 유지한다. 먼저 외곽을 이전하고 다음 변경에서 검색·줌 도구와 선택 표시를 적용한다. 이전 버전 문서 왕복,
     노트 더블클릭·드래그 연결·리사이즈·편집 중 텍스트 undo가 동일해야 한다.
   status: done
@@ -141,7 +141,7 @@ nodes:
   y: 296
 - id: dots
   kind: task
-  title: PromptDAG 도트를 Storybook·box.md·my-scapple에 적용
+  title: FluffyDAG 도트를 Storybook·box.md·my-scapple에 적용
   status: done
   x: 1792
   y: 296

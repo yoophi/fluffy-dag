@@ -79,7 +79,7 @@ export function EditorPage() {
   useEffect(() => {
     if (!isTauri()) return;
     const current = getCurrentWindow();
-    void current.setTitle(`${documentTitle ?? "PromptDAG"} · ${current.label}`);
+    void current.setTitle(`${documentTitle ?? "FluffyDAG"} · ${current.label}`);
   }, [documentTitle]);
   const fitFrame = useRef(0);
   const fitDrawn = useCallback(() => {

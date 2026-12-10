@@ -1,3 +1,3 @@
 [workspace]
 resolver = "2"
-members = ["apps/prompt-dag/src-tauri"]
+members = ["apps/fluffy-dag/src-tauri"]

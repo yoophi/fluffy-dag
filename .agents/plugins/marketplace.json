@@ -1,9 +1,9 @@
 {
-  "name": "prompt-dag",
-  "interface": { "displayName": "PromptDAG" },
+  "name": "fluffy-dag",
+  "interface": { "displayName": "FluffyDAG" },
   "plugins": [
     {
-      "name": "prompt-dag",
+      "name": "fluffy-dag",
       "source": { "source": "local", "path": "./plugins/codex" },
       "category": "Developer Tools",
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" }

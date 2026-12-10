@@ -24,13 +24,13 @@ const ZOOM_MODES: [&str; 2] = ["free", "fit_view"];
 mod protocol;
 
 /// What every client is told on connecting. Short, because some clients show it with every tool.
-const INSTRUCTIONS: &str = "PromptDAG shows the work plan the user is drawing as a DAG in its desktop app. \
+const INSTRUCTIONS: &str = "FluffyDAG shows the work plan the user is drawing as a DAG in its desktop app. \
 If the user supplied a documentId, send that UUID on all document calls. Use the top-level version from get_dag as expectedVersion when editing. Otherwise choose your window first: list_windows to identify the user's document, or open_window for your own new plan. \
 Use its ID as window on every subsequent call. Call get_instructions before reading or changing that DAG. \
 Use these tools when the user asks to show, plan or update work as a DAG, or to carry out the plan on the canvas.";
 
 /// The full guide, the same text Claude Code gets as the plugin's skill, served here so any MCP client can have it.
-const GUIDE: &str = include_str!("../../../../../plugins/claude/skills/prompt-dag/SKILL.md");
+const GUIDE: &str = include_str!("../../../../../plugins/claude/skills/fluffy-dag/SKILL.md");
 
 /// The guide without the front matter that only a skill loader reads.
 fn guide() -> &'static str {
@@ -72,7 +72,7 @@ fn tools() -> Value {
     let mut tools = json!([
         {
             "name": "get_dag",
-            "description": "Read the DAG the user currently sees in the PromptDAG desktop app, including their latest edits, \
+            "description": "Read the DAG the user currently sees in the FluffyDAG desktop app, including their latest edits, \
     together with `prompt`: the execution prompt the app composed from it (steps numbered in dependency order). \
     Call this before changing the DAG and whenever you need the user's current version. \
     `prompt` is empty for a moment right after `set_dag`; read again if you need it.",
@@ -85,7 +85,7 @@ fn tools() -> Value {
         },
         {
             "name": "set_dag",
-            "description": "Replace the whole DAG shown in the PromptDAG desktop app; the canvas updates immediately and the user can keep editing it. \
+            "description": "Replace the whole DAG shown in the FluffyDAG desktop app; the canvas updates immediately and the user can keep editing it. \
     For a small change prefer `add_node`, `update_node`, `connect`, `update_edge` and `remove`, which leave everything else as the user arranged it. \
     A node is a task, a condition (`kind: \"condition\"`, drawn as a diamond), or a sub DAG (`kind: \"subdag\"` with a nested `dag` of its own nodes and edges, drawn as one box and run as one step). \
     A context node (`kind: \"context\"`) is not a step but guidance text in `prompt`; a line from it to a step marks that step as one it applies to, and with no lines it applies to everything. Every edge leaving a condition needs `branch`: \"then\" or \"else\". \
@@ -742,7 +742,7 @@ fn count(document: &Value, list: &str) -> usize {
 fn rpc(live: &WindowTools, req: &Value, modern: bool) -> Option<Value> {
     let id = req.get("id")?;
     let method = req["method"].as_str().unwrap_or("");
-    let server_info = json!({ "name": "prompt-dag", "version": env!("CARGO_PKG_VERSION") });
+    let server_info = json!({ "name": "fluffy-dag", "version": env!("CARGO_PKG_VERSION") });
     let mut result = match method {
         "server/discover" if modern => json!({
             "supportedVersions": protocol::VERSIONS,
@@ -996,7 +996,7 @@ mod tests {
                 assert_eq!(result["cacheScope"], "private");
                 assert_eq!(
                     result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
-                    "prompt-dag"
+                    "fluffy-dag"
                 );
                 if method == "server/discover" {
                     assert_eq!(result["supportedVersions"], json!(protocol::VERSIONS));
@@ -1429,7 +1429,7 @@ mod tests {
         let guide = tool(&live, "get_instructions", json!({}));
         let text = guide["content"][0]["text"].as_str().unwrap();
         assert!(
-            text.starts_with("# PromptDAG")
+            text.starts_with("# FluffyDAG")
                 && text.contains("add_node")
                 && !text.contains("description:")
         );

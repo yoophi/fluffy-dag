@@ -1,5 +1,5 @@
 {
-  "name": "@yoophi/prompt-dag",
+  "name": "@yoophi/fluffy-dag",
   "private": true,
   "version": "2026.12.0",
   "type": "module",

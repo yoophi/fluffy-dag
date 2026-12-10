@@ -85,6 +85,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo install tauri-driver --version 2.2.0 --locked
       - name: Build the window with test file selection
-        run: pnpm --filter @yoophi/prompt-dag tauri build --debug --no-bundle --features window-e2e
+        run: pnpm --filter @yoophi/fluffy-dag tauri build --debug --no-bundle --features window-e2e
       - name: Exercise the editor window
         run: xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- /usr/bin/python3 scripts/window-clicks.py

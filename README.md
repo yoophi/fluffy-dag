@@ -1,4 +1,4 @@
-# PromptDAG
+# FluffyDAG
 
 에이전틱 코딩 프롬프트를 DAG로 그리고 고친 뒤, 실행용 프롬프트로 내보내는 데스크톱 앱이다. Tauri 2와 React Flow로 만들었다.
 
@@ -26,7 +26,7 @@ pnpm dev
 
 ## 버전 정책
 
-PromptDAG 릴리스는 CalVer `YYYY.M.PATCH` 형식을 사용한다. `YYYY`는 릴리스 연도 네 자리, `M`은 앞에 0을 붙이지 않은 릴리스 월(1~12), `PATCH`는 같은 달에 릴리스할 때마다 증가하는 정수다. 예를 들어 `2026.11.2` 다음에 같은 달에 릴리스하면 `2026.11.3`이 된다.
+FluffyDAG 릴리스는 CalVer `YYYY.M.PATCH` 형식을 사용한다. `YYYY`는 릴리스 연도 네 자리, `M`은 앞에 0을 붙이지 않은 릴리스 월(1~12), `PATCH`는 같은 달에 릴리스할 때마다 증가하는 정수다. 예를 들어 `2026.11.2` 다음에 같은 달에 릴리스하면 `2026.11.3`이 된다.
 
 ## 조작
 
@@ -58,7 +58,7 @@ PromptDAG 릴리스는 CalVer `YYYY.M.PATCH` 형식을 사용한다. `YYYY`는 �
 
 `템플릿에서 새로 만들기`의 목록은 YAML 파일에서 온다.
 
-- 앱에 든 템플릿: `apps/prompt-dag/src-tauri/templates/*.dag.yaml`. 빌드할 때 앱 안에 들어간다.
+- 앱에 든 템플릿: `apps/fluffy-dag/src-tauri/templates/*.dag.yaml`. 빌드할 때 앱 안에 들어간다.
 - 내 템플릿: 앱 설정 폴더의 `templates` 폴더(macOS는 `~/Library/Application Support/com.yoophi.prompt-dag/templates`)에 `.yaml`이나 `.yml` 파일을 넣으면 앱을 다시 켤 때 목록 뒤에 붙는다.
 
 템플릿은 저장한 문서와 형식이 같다. 첫 줄을 `# 이름`으로 쓰면 그 이름으로, 아니면 파일 이름으로 목록에 나온다. 유효하지 않은 파일(순환, 분기 누락 등)은 목록에서 빠진다.
@@ -84,7 +84,7 @@ PromptDAG 릴리스는 CalVer `YYYY.M.PATCH` 형식을 사용한다. `YYYY`는 �
 
 MCP로 캔버스가 갱신되면 전체 맞춤이 켜진다. 이후 창 크기가 바뀌어도 맞춤이 유지되며 직접 화면을 이동하거나 확대·축소하면 해제된다.
 
-앱이 켜져 있는 동안 MCP 서버가 도구와 사용 지침을 제공한다. 배포 앱은 `127.0.0.1:7438`, `pnpm dev`로 실행한 개발 앱은 `127.0.0.1:7440`을 기본으로 사용하므로 두 앱을 동시에 실행할 수 있다. `PROMPT_DAG_MCP_ADDR`로 주소를 지정하면 해당 주소를 사용한다.
+앱이 켜져 있는 동안 MCP 서버가 도구와 사용 지침을 제공한다. 배포 앱은 `127.0.0.1:7438`, `pnpm dev`로 실행한 개발 앱은 `127.0.0.1:7440`을 기본으로 사용하므로 두 앱을 동시에 실행할 수 있다. `FLUFFY_DAG_MCP_ADDR`로 주소를 지정하면 해당 주소를 사용한다.
 
 복사문에 문서 고유번호가 있으면 `get_dag`에 `documentId`를 보내고, 수정 호출에는 같은 번호와 응답 최상위의 `version`을 `expectedVersion`으로 보낸다. 고유번호가 같은 창이 여러 개면 사용자가 확인한 `window`도 지정한다. 창 ID만 아는 기존 호출도 지원한다.
 
@@ -95,22 +95,22 @@ MCP로 캔버스가 갱신되면 전체 맞춤이 켜진다. 이후 창 크기�
 플러그인 하나로 MCP 서버와 스킬이 같이 설치된다.
 
 ```sh
-claude plugin marketplace add yoophi/prompt-dag
-claude plugin install prompt-dag@prompt-dag --scope user
+claude plugin marketplace add yoophi/fluffy-dag
+claude plugin install fluffy-dag@fluffy-dag --scope user
 ```
 
-이 저장소 안에서는 설치하지 않아도 된다. `.mcp.json`은 개발 앱의 `7440` 포트에 연결하며, `.claude/skills/prompt-dag`가 이미 들어 있다.
+이 저장소 안에서는 설치하지 않아도 된다. `.mcp.json`은 개발 앱의 `7440` 포트에 연결하며, `.claude/skills/fluffy-dag`가 이미 들어 있다.
 
 ### Codex
 
-PromptDAG 앱을 실행한 뒤 Codex CLI에서 플러그인을 설치한다.
+FluffyDAG 앱을 실행한 뒤 Codex CLI에서 플러그인을 설치한다.
 
 ```sh
-codex plugin marketplace add yoophi/prompt-dag
-codex plugin add prompt-dag@prompt-dag
+codex plugin marketplace add yoophi/fluffy-dag
+codex plugin add fluffy-dag@fluffy-dag
 ```
 
-새 Codex 세션에서 “PromptDAG의 현재 계획을 읽어 줘”라고 하면 서버 지침에 따라 `get_instructions`와 `get_dag`를 호출한다.
+새 Codex 세션에서 “FluffyDAG의 현재 계획을 읽어 줘”라고 하면 서버 지침에 따라 `get_instructions`와 `get_dag`를 호출한다.
 
 ### MCP 직접 연결
 
@@ -120,18 +120,18 @@ Codex에서 MCP 서버를 직접 등록하려면 다음 설정을 사용한다. 
 
 ```toml
 # ~/.codex/config.toml
-[mcp_servers.prompt_dag]
+[mcp_servers.fluffy_dag]
 url = "http://127.0.0.1:7438/mcp"
 ```
 
 ```sh
 # Claude Code에서 플러그인 없이 연결할 때
-claude mcp add --transport http prompt-dag http://127.0.0.1:7438/mcp
+claude mcp add --transport http fluffy-dag http://127.0.0.1:7438/mcp
 ```
 
 ### 지침이 전달되는 방식
 
-지침의 원문은 `plugins/claude/skills/prompt-dag/SKILL.md` 하나다. 두 길로 에이전트에 닿는다.
+지침의 원문은 `plugins/claude/skills/fluffy-dag/SKILL.md` 하나다. 두 길로 에이전트에 닿는다.
 
 - **서버**: 연결할 때 MCP `instructions`로 창을 정하고 `get_instructions`를 부르도록 안내하고, `get_instructions` 도구가 전문을 돌려준다. 스킬 형식을 모르는 에이전트도 받는다. 앱에 들어 있어서 도구와 지침의 버전이 어긋나지 않는다.
 - **Claude Code 스킬**: 플러그인에 같은 파일이 스킬로 들어 있어, 사용자가 "dag에 표시"처럼 말하면 자동으로 켜진다.
@@ -203,8 +203,8 @@ edges:
 
 프런트엔드는 Feature-Sliced Design, 백엔드는 헥사고날 구조를 따른다.
 
-- `apps/prompt-dag/src`: `app` → `pages/editor` → `features/edit-dag` → `entities/dag`(문서 모델, 프롬프트 합성, 노드·선 컴포넌트)
-- `apps/prompt-dag/src-tauri/src`: `domain`(검증) · `application`(유스케이스와 포트) · `inbound`(Tauri 커맨드, MCP) · `infrastructure`(파일 저장, 웹뷰 알림)
+- `apps/fluffy-dag/src`: `app` → `pages/editor` → `features/edit-dag` → `entities/dag`(문서 모델, 프롬프트 합성, 노드·선 컴포넌트)
+- `apps/fluffy-dag/src-tauri/src`: `domain`(검증) · `application`(유스케이스와 포트) · `inbound`(Tauri 커맨드, MCP) · `infrastructure`(파일 저장, 웹뷰 알림)
 
 ## 검증
 
@@ -216,6 +216,6 @@ pnpm build
 
 Cargo 명령은 `cargo gc`로 실행한다(`cargo gc build`, `cargo gc test`, `cargo gc clippy` 등). 쓸 수 없게 된 빌드 산출물을 지워 `target/`이 커지지 않게 한다. `brew tap leostera/cargo-gc https://github.com/leostera/cargo-gc && brew install leostera/cargo-gc/cargo-gc` 또는 `cargo install cargo-gc --locked`로 설치한다.
 
-`scripts/smoke.sh`는 앱을 실제로 빌드해 띄우고, MCP로 캔버스를 바꾼 뒤 창이 합성한 프롬프트가 돌아오는지 확인한다. 창이 뜨고, 변경을 받고, 프롬프트를 만드는 경로 전체를 본다. 다른 포트(`PROMPT_DAG_MCP_ADDR`, 기본 `127.0.0.1:7439`)를 쓰므로 앱이 켜져 있어도 돌릴 수 있다. Linux CI의 `scripts/window-clicks.py`는 가상 디스플레이에서 실제 창을 띄우고 `tauri-driver`로 노드 우클릭, 상태 변경, 드래그 선택을 확인한다. 저장 버튼으로 YAML을 쓴 뒤 빈 문서로 전환하고 다시 열어 노드와 선, 재저장한 파일까지 비교한다. 네이티브 파일 선택은 `window-e2e` 기능으로 빌드할 때만 환경변수 `PROMPT_DAG_E2E_DOCUMENT`의 임시 경로를 사용할 수 있다.
+`scripts/smoke.sh`는 앱을 실제로 빌드해 띄우고, MCP로 캔버스를 바꾼 뒤 창이 합성한 프롬프트가 돌아오는지 확인한다. 창이 뜨고, 변경을 받고, 프롬프트를 만드는 경로 전체를 본다. 다른 포트(`FLUFFY_DAG_MCP_ADDR`, 기본 `127.0.0.1:7439`)를 쓰므로 앱이 켜져 있어도 돌릴 수 있다. Linux CI의 `scripts/window-clicks.py`는 가상 디스플레이에서 실제 창을 띄우고 `tauri-driver`로 노드 우클릭, 상태 변경, 드래그 선택을 확인한다. 저장 버튼으로 YAML을 쓴 뒤 빈 문서로 전환하고 다시 열어 노드와 선, 재저장한 파일까지 비교한다. 네이티브 파일 선택은 `window-e2e` 기능으로 빌드할 때만 환경변수 `FLUFFY_DAG_E2E_DOCUMENT`의 임시 경로를 사용할 수 있다.
 
 CI는 PR마다 같은 명령과 `cargo fmt --check`, `cargo clippy -D warnings`, 스모크 테스트를 돌린다.

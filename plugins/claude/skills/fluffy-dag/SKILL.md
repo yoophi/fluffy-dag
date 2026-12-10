@@ -1,15 +1,15 @@
 ---
-name: prompt-dag
-description: Read and edit the work plan the user is drawing in the PromptDAG desktop app, with the prompt-dag MCP tools get_dag, set_dag, add_node, update_node, connect, update_edge and fit_view. Use when the prompt-dag MCP server is connected and the user asks to show, plan, design or update work as a DAG ("dag에 표시", "계획을 dag로", "prompt-dag에 추가"), or to carry out the plan that is on the canvas.
+name: fluffy-dag
+description: Read and edit the work plan the user is drawing in the FluffyDAG desktop app, with the fluffy-dag MCP tools get_dag, set_dag, add_node, update_node, connect, update_edge and fit_view. Use when the fluffy-dag MCP server is connected and the user asks to show, plan, design or update work as a DAG ("dag에 표시", "계획을 dag로", "fluffy-dag에 추가"), or to carry out the plan that is on the canvas.
 ---
 
-# PromptDAG
+# FluffyDAG
 
-사용자는 PromptDAG 앱에서 작업 계획을 DAG로 그린다. 노드는 작업, 선은 "이 작업이 끝나야 저 작업을 시작한다"는 의존 관계다. 앱은 그 DAG에서 번호가 붙은 실행 프롬프트를 만든다. 에이전트는 MCP로 같은 DAG를 읽고 고친다.
+사용자는 FluffyDAG 앱에서 작업 계획을 DAG로 그린다. 노드는 작업, 선은 "이 작업이 끝나야 저 작업을 시작한다"는 의존 관계다. 앱은 그 DAG에서 번호가 붙은 실행 프롬프트를 만든다. 에이전트는 MCP로 같은 DAG를 읽고 고친다.
 
 ## 복사한 문서의 고유번호로 연결한다
 
-입력 첫 줄에 `PromptDAG documentId: <UUID>`가 있으면 현재 앱의 MCP에서 `get_instructions`와 `get_dag`에 그 `documentId`를 보낸다. 수정할 때마다 같은 번호와 최신 `get_dag` 응답의 최상위 `version`을 `expectedVersion`으로 보낸다. 충돌하면 문서를 다시 읽고 사용자의 변경을 반영한다. 창 ID는 다시 열 때 바뀐다. 같은 번호가 두 창에서 발견되면 사용자가 선택한 창의 `window`도 함께 지정한다. 문서가 닫혀 있으면 원래 파일을 열도록 안내한다.
+입력 첫 줄에 `FluffyDAG documentId: <UUID>`가 있으면 현재 앱의 MCP에서 `get_instructions`와 `get_dag`에 그 `documentId`를 보낸다. 수정할 때마다 같은 번호와 최신 `get_dag` 응답의 최상위 `version`을 `expectedVersion`으로 보낸다. 충돌하면 문서를 다시 읽고 사용자의 변경을 반영한다. 창 ID는 다시 열 때 바뀐다. 같은 번호가 두 창에서 발견되면 사용자가 선택한 창의 `window`도 함께 지정한다. 문서가 닫혀 있으면 원래 파일을 열도록 안내한다.
 
 ## 먼저 내 창을 정한다
 

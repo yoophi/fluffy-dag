@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PromptDAG",
+  "productName": "FluffyDAG",
   "version": "2026.12.0",
   "identifier": "com.yoophi.prompt-dag",
   "build": {
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "create": false, "title": "PromptDAG", "width": 1320, "height": 840, "minWidth": 900, "minHeight": 560 }
+      { "create": false, "title": "FluffyDAG", "width": 1320, "height": 840, "minWidth": 900, "minHeight": 560 }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:*"

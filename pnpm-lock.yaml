@@ -8,7 +8,7 @@ importers:
 
   .: {}
 
-  apps/prompt-dag:
+  apps/fluffy-dag:
     dependencies:
       '@tauri-apps/api':
         specifier: ~2.12.0

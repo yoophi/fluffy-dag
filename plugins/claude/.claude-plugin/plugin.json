@@ -1,6 +1,6 @@
 {
-  "name": "prompt-dag",
+  "name": "fluffy-dag",
   "version": "2026.12.0",
-  "description": "Connect Claude Code to PromptDAG: read and edit the work plan drawn as a DAG in the desktop app",
+  "description": "Connect Claude Code to FluffyDAG: read and edit the work plan drawn as a DAG in the desktop app",
   "author": { "name": "yoophi" }
 }

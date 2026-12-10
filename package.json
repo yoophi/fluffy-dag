@@ -1,11 +1,11 @@
 {
-  "name": "prompt-dag-workspace",
+  "name": "fluffy-dag-workspace",
   "private": true,
   "packageManager": "pnpm@9.10.0",
   "scripts": {
-    "dev": "pnpm --filter @yoophi/prompt-dag tauri:dev",
-    "build": "pnpm --filter @yoophi/prompt-dag build",
-    "check-types": "pnpm --filter @yoophi/prompt-dag check-types",
-    "test": "pnpm --filter @yoophi/prompt-dag test && cargo gc test --locked --workspace"
+    "dev": "pnpm --filter @yoophi/fluffy-dag tauri:dev",
+    "build": "pnpm --filter @yoophi/fluffy-dag build",
+    "check-types": "pnpm --filter @yoophi/fluffy-dag check-types",
+    "test": "pnpm --filter @yoophi/fluffy-dag test && cargo gc test --locked --workspace"
   }
 }
