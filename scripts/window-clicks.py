@@ -70,6 +70,14 @@ def exercise_window(driver, path):
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, analyze + ' [data-status="done"]'))
 
     first.click()
+    separator = driver.find_element(By.CSS_SELECTOR, '[role="separator"]')
+    before = separator.get_attribute("aria-valuenow")
+    position = first.value_of_css_property("transform")
+    driver.execute_script("arguments[0].focus()", separator)
+    ActionChains(driver).send_keys(Keys.ARROW_LEFT).perform()
+    wait.until(lambda _: separator.get_attribute("aria-valuenow") != before)
+    assert first.value_of_css_property("transform") == position
+    ActionChains(driver).send_keys(Keys.ARROW_RIGHT).perform()
     by_text("button[@role='tab']", "인스펙터").click()
     width = driver.find_element(By.XPATH, "//label[normalize-space(.)='너비']/input")
     # WebKitGTK WebDriver does not reliably type digits into native spinbuttons.
