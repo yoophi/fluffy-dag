@@ -1,7 +1,5 @@
-import { DocumentBar, Toolbar, IconButton, InspectorSection } from "@yoophi/app-kit-react";
-import { Button } from "@yoophi/ui/components/button";
-import { Input } from "@yoophi/ui/components/input";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/ui/components/resizable";
+import { Button, DocumentBar, IconButton, Input, InspectorSection, Toolbar } from "@yoophi/app-kit-react";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/app-kit-react/panels";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -200,7 +198,7 @@ export function EditorPage() {
   // arrow keys move the selected nodes: 1px, or with Shift to the next multiple of 10
   function onArrow(event: KeyboardEvent) {
     if (event.isComposing || editor.locked || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [role=menu]")) return;
+    if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [role=menu], [role=separator]")) return;
     const moving = editor.nodes.filter((node) => node.selected && node.draggable !== false);
     if (moving.length === 0) return;
     const anchor = { x: Math.min(...moving.map((node) => node.position.x)), y: Math.min(...moving.map((node) => node.position.y)) };

@@ -70,6 +70,14 @@ def exercise_window(driver, path):
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, analyze + ' [data-status="done"]'))
 
     first.click()
+    separator = driver.find_element(By.CSS_SELECTOR, '[role="separator"]')
+    before = separator.get_attribute("aria-valuenow")
+    position = first.value_of_css_property("transform")
+    driver.execute_script("arguments[0].focus()", separator)
+    ActionChains(driver).send_keys(Keys.ARROW_LEFT).perform()
+    wait.until(lambda _: separator.get_attribute("aria-valuenow") != before)
+    assert first.value_of_css_property("transform") == position
+    ActionChains(driver).send_keys(Keys.ARROW_RIGHT).perform()
     by_text("button[@role='tab']", "인스펙터").click()
     width = driver.find_element(By.XPATH, "//label[normalize-space(.)='너비']/input")
     # WebKitGTK WebDriver does not reliably type digits into native spinbuttons.
@@ -140,7 +148,7 @@ def exercise_run(driver, url):
         {"source": "check", "target": "ship", "branch": "then"},
         {"source": "check", "target": "build", "branch": "else", "back": True, "maxLoops": 3},
     ])
-    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="check"]'))
+    wait.until(lambda d: {n.get_attribute("data-id") for n in d.find_elements(By.CSS_SELECTOR, ".react-flow__node")} == {"build", "check", "ship"})
     def fit():
         return driver.find_element(By.CSS_SELECTOR, 'button[aria-label="화면 맞춤 유지"]')
 
@@ -199,6 +207,12 @@ if __name__ == "__main__":
                 options.set_capability("tauri:options", {"application": str(Path("target/debug/fluffy-dag").resolve())})
                 with webdriver.Remote(command_executor="http://127.0.0.1:4444", options=options) as driver:
                     exercise_window(driver, path)
+                # Run reports use their own document. A pending local edit from the
+                # sub-DAG scenario can otherwise be merged into the MCP fixture.
+                with webdriver.Remote(command_executor="http://127.0.0.1:4444", options=options) as driver:
+                    WebDriverWait(driver, 20).until(
+                        lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="analyze"]')
+                    )
                     try:
                         exercise_run(driver, "http://127.0.0.1:17438/mcp")
                     except Exception:

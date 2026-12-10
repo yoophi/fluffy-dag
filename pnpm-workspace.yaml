@@ -1,6 +1,5 @@
 packages:
   - "apps/*"
-  - "vendor/agentic-workspace/packages/ui"
   - "vendor/agentic-workspace/packages/workbench-client"
   - "vendor/agentic-workspace/packages/workbench-agent-client"
   - "vendor/agentic-workspace/packages/workbench-agent-chat"

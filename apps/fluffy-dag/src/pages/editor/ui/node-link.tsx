@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Input } from "@yoophi/ui/components/input";
+import { Input } from "@yoophi/app-kit-react";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 
