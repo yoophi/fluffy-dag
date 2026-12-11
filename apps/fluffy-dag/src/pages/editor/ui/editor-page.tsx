@@ -9,15 +9,16 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
   AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
 } from "lucide-react";
-import { Group, Ungroup, ArrowLeft, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
+import { Group, Ungroup, ArrowLeft, ImageDown, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type DagNode, type TextStyle, HoveredNode, onZoomMode, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
+import { showsProgress, CanvasRun, reportFor, branchLabels, BendEdge, BlockNode, ConditionNode, ContextNode, NoteNode, TextNode, nudge, textStyles, type DagNode, type TextStyle, HoveredNode, onCaptureView, onZoomMode, replyToCapture, savePng, type ZoomMode, hoverRelations, SubdagNode, TaskNode, SubdagsExpanded, promptFormats, type PromptFormat, type Status, maxPromptLength, maxTitleLength } from "../../../entities/dag";
 import { useEditor } from "../../../features/edit-dag";
 import { useDocumentAgent } from "../../../features/agent-chat";
 import { AgentBar } from "./agent-bar";
 import { AgentChat } from "./agent-chat";
 import { NodeLinkButton, NodeLinkField } from "./node-link";
 import { CanvasControls } from "./canvas-controls";
+import { canvasPng } from "./canvas-image";
 import { SettingsDialog } from "./settings-dialog";
 import "./editor-page.css";
 
@@ -104,6 +105,13 @@ export function EditorPage() {
     const keep = (stop: () => void) => { if (disposed) stop(); else stops.push(stop); };
     void getCurrentWebviewWindow().listen("fit-view", fitDrawn).then(keep);
     void onZoomMode(setZoomMode).then(keep);
+    // capped so an agent reading the picture gets a reasonable size
+    void onCaptureView((request) => {
+      if (!canvas.current) return void replyToCapture(request, { error: "캔버스가 없습니다" });
+      canvasPng(canvas.current, 1600).then(
+        (data) => replyToCapture(request, { data }),
+        (cause: unknown) => replyToCapture(request, { error: String(cause) }));
+    }).then(keep);
     return () => { disposed = true; cancelAnimationFrame(fitFrame.current); stops.forEach((stop) => stop()); };
   }, [fitDrawn]);
   useEffect(() => {
@@ -279,6 +287,9 @@ export function EditorPage() {
           </select>
           <Button variant="outline" type="button" disabled={editor.pending || editor.locked} onClick={editor.open}><FolderOpen size={16} /> 열기</Button>
           <Button type="button" disabled={editor.pending} onClick={editor.save}><Save size={16} /> 저장</Button>
+          <IconButton type="button" aria-label="PNG로 내보내기" title="지금 캔버스 화면을 PNG 이미지로 저장"
+            onClick={() => { if (canvas.current) canvasPng(canvas.current).then((data) => savePng(data, documentTitle ?? "FluffyDAG")).catch((cause: unknown) => editor.showError(String(cause))); }}>
+            <ImageDown size={16} /></IconButton>
           <span className="editor-divider" />
           <IconButton type="button" disabled={!editor.canUndo} aria-label="실행 취소" title="실행 취소 (Cmd+Z)" onClick={editor.undo}><Undo2 size={16} /></IconButton>
           <IconButton type="button" disabled={!editor.canRedo} aria-label="다시 실행" title="다시 실행 (Shift+Cmd+Z)" onClick={editor.redo}><Redo2 size={16} /></IconButton>

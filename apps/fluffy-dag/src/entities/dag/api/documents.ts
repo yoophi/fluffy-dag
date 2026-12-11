@@ -71,3 +71,18 @@ export function replyToClose(request: CloseWindowRequest, status: "closing" | "c
   const view = getCurrentWebviewWindow();
   return view.emit(request.reply, { window: view.label, documentId: request.documentId, status, reason });
 }
+
+/** An agent asking over MCP for a picture of the canvas; answer on `reply`. */
+export type CaptureRequest = { reply: string };
+export function onCaptureView(handle: (request: CaptureRequest) => void) {
+  return getCurrentWebviewWindow().listen<CaptureRequest>("capture-view", (event) => handle(event.payload));
+}
+
+export function replyToCapture(request: CaptureRequest, answer: { data: string } | { error: string }) {
+  return getCurrentWebviewWindow().emit(request.reply, answer);
+}
+
+/** Asks the user where to save a base64 PNG. Resolves to false when they cancel. */
+export function savePng(data: string, name: string) {
+  return invoke<boolean>("save_png", { data, name });
+}

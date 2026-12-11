@@ -54,6 +54,32 @@ pub async fn open_dag(app: AppHandle) -> Result<Option<OpenedDocument>, String> 
     .map_err(|error| error.to_string())?
 }
 
+/// Writes the canvas image the webview drew (base64 PNG) to a file the user picks. False when they cancel.
+#[tauri::command]
+pub async fn save_png(app: AppHandle, data: String, name: String) -> Result<bool, String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|error| error.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .set_title("Export PNG")
+            .add_filter("PNG image", &["png"])
+            .set_file_name(format!("{name}.png"))
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = file.into_path().map_err(|error| error.to_string())?;
+        std::fs::write(path, bytes).map_err(|error| error.to_string())?;
+        Ok(true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// The file each window opened from Finder or `open -a` should load, keyed by window label.
 #[derive(Default)]
 pub struct LaunchFiles(pub std::sync::Mutex<std::collections::HashMap<String, PathBuf>>);

@@ -66,6 +66,29 @@ impl AppWindows {
             .get_webview_window(id)
             .ok_or_else(|| format!("Unknown window {id}"))
     }
+
+    /// Sends `event` to the window's webview and waits for the answer it emits on the reply event.
+    fn ask(
+        &self,
+        id: &str,
+        event: &str,
+        mut payload: serde_json::Value,
+        wait: std::time::Duration,
+    ) -> Result<String, String> {
+        let reply = format!("{event}-reply-{}", uuid::Uuid::new_v4());
+        payload["reply"] = reply.clone().into();
+        let (send, recv) = std::sync::mpsc::sync_channel(1);
+        let listener = self.0.once(reply, move |event| {
+            let _ = send.send(event.payload().to_owned());
+        });
+        let result = self
+            .0
+            .emit_to(tauri::EventTarget::webview_window(id), event, payload)
+            .map_err(|e| e.to_string())
+            .and_then(|_| recv.recv_timeout(wait).map_err(|e| e.to_string()));
+        self.0.unlisten(listener);
+        result
+    }
 }
 
 impl inbound::mcp_http::WindowShell for AppWindows {
@@ -77,27 +100,33 @@ impl inbound::mcp_http::WindowShell for AppWindows {
         self.window(id)?.close().map_err(|error| error.to_string())
     }
     fn close_one(&self, id: &str, document: &str, confirm: bool) -> Result<String, String> {
-        let reply = format!("close-reply-{}", uuid::Uuid::new_v4());
-        let (send, recv) = std::sync::mpsc::sync_channel(1);
-        let listener = self.0.once(reply.clone(), move |event| {
-            let _ = send.send(event.payload().to_owned());
-        });
-        let result = self
-            .0
-            .emit_to(
-                tauri::EventTarget::webview_window(id),
-                "close-window",
-                serde_json::json!({"documentId":document, "reply":reply, "confirm":confirm}),
-            )
-            .map_err(|e| e.to_string())
-            .and_then(|_| {
-                recv.recv_timeout(std::time::Duration::from_secs(5))
-                    .map_err(|_| {
-                        "Window did not acknowledge the request. Check list_windows.".into()
-                    })
-            });
-        self.0.unlisten(listener);
-        result
+        self.ask(
+            id,
+            "close-window",
+            serde_json::json!({"documentId":document, "confirm":confirm}),
+            std::time::Duration::from_secs(5),
+        )
+        .map_err(|_| "Window did not acknowledge the request. Check list_windows.".into())
+    }
+    fn capture(&self, id: &str) -> Result<String, String> {
+        let reply: serde_json::Value = serde_json::from_str(
+            &self
+                .ask(
+                    id,
+                    "capture-view",
+                    serde_json::json!({}),
+                    std::time::Duration::from_secs(20),
+                )
+                .map_err(|_| "Window did not answer the capture request.".to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        match reply["data"].as_str() {
+            Some(png) => Ok(png.to_owned()),
+            None => Err(reply["error"]
+                .as_str()
+                .unwrap_or("capture failed")
+                .to_owned()),
+        }
     }
     fn fit(&self, id: &str) -> Result<(), String> {
         self.0
@@ -213,6 +242,7 @@ fn main() {
             inbound::open_dag,
             inbound::launch_dag,
             inbound::save_dag,
+            inbound::save_png,
             inbound::live_dag,
             inbound::sync_dag,
             inbound::switch_dag,

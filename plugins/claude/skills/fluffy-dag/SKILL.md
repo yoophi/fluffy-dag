@@ -1,6 +1,6 @@
 ---
 name: fluffy-dag
-description: Read and edit the work plan the user is drawing in the FluffyDAG desktop app, with the fluffy-dag MCP tools get_dag, set_dag, add_node, update_node, connect, update_edge and fit_view. Use when the fluffy-dag MCP server is connected and the user asks to show, plan, design or update work as a DAG ("dag에 표시", "계획을 dag로", "fluffy-dag에 추가"), or to carry out the plan that is on the canvas.
+description: Read and edit the work plan the user is drawing in the FluffyDAG desktop app, with the fluffy-dag MCP tools get_dag, set_dag, add_node, update_node, connect, update_edge, fit_view and capture_view. Use when the fluffy-dag MCP server is connected and the user asks to show, plan, design or update work as a DAG ("dag에 표시", "계획을 dag로", "fluffy-dag에 추가"), or to carry out the plan that is on the canvas.
 ---
 
 # FluffyDAG
@@ -85,6 +85,7 @@ description: Read and edit the work plan the user is drawing in the FluffyDAG de
 - **세로 스택**: 차례로 하는 작업을 한 열에 y로 130씩 쌓고, 독립된 흐름은 x로 320 떨어진 다른 열에 둔다. 사용자가 "스택으로", "순차 작업은 세로로"라고 하면 이 방식이다.
 - 선을 따라 출발점에서 화살표까지 읽을 수 있도록 노드 사이에 통로를 둔다. 긴 의존선과 되돌아가는 분기는 노드 묶음의 바깥으로 돌리고, 여러 선이 같은 구간을 공유하면 통로를 나눈다. 선이나 분기 이름이 중간 노드 뒤에 가려지면 접속 면과 경유점을 `update_edge`로 옮긴다.
 - 계획을 사용자에게 보여 줄 때는 **전체 화면 맞춤을 기본값**으로 한다. MCP로 문서를 바꾸면 해당 창이 자동으로 전체 맞춤 상태가 된다. 사용자가 특정 부분을 확대해 보거나 현재 배율을 유지해 달라고 하면 그 요청을 따른다.
+- 사용자가 레이아웃 변경(배치·정렬·겹침·간격 등)을 요청하면 바꾸기 전과 후에 `capture_view`로 현재 화면을 캡처해 눈으로 확인한다. 노드 전체가 보이게 하려면 먼저 `fit_view`를 부른다.
 - 사용자가 전체를 계속 보고 싶어 하면 `set_zoom_mode`에 `window`와 `mode: "fit_view"`를 보낸다. 창 크기가 바뀌어도 맞춤이 유지되고, 사용자가 직접 확대·이동하면 풀린다.
 - 여러 노드를 등록하면서 논리 그룹을 표시할 때는 같은 `set_dag` 호출의 `blocks`에 배경과 구성원 ID를 함께 보낸다. 예: `{"id":"review-group","title":"검토","color":"#7c9cbf","x":0,"y":0,"width":500,"height":200,"members":["review","test"]}`. 노드 좌표는 캔버스 기준이며 배경 안에 여백을 두고 배치한다. 하나의 노드는 같은 깊이의 그룹 하나에 속한다.
 - 새 배경에 `members`를 생략하면 배경 안에 왼쪽 위 모서리가 들어간 노드가 그룹에 포함된다. 배경끼리 겹치면 구성원을 명시한다. 장식용 배경은 `members: []`로 보낸다. 기존 문서를 수정할 때는 읽은 구성원 목록을 보존한다.

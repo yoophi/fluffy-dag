@@ -19,6 +19,7 @@
     "@yoophi/app-kit-tokens": "file:../../vendor/app-kit/yoophi-app-kit-tokens-2026.12.2.tgz",
     "@yoophi/workbench-agent-chat": "workspace:*",
     "@yoophi/workbench-client": "workspace:*",
+    "html-to-image": "1.11.11",
     "lucide-react": "^1.17.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

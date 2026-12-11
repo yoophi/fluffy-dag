@@ -648,6 +648,7 @@ export function useEditor() {
     prompts,
     canAddNode: !locked && nodes.length < maxNodes,
     clearError: () => setError(null),
+    showError: setError,
     notice,
     clearNotice: () => setNotice(null),
     updateSelected,
