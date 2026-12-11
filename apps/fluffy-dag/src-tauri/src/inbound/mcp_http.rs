@@ -270,6 +270,10 @@ fn tools() -> Value {
         }
     ]);
     let list = tools.as_array_mut().unwrap();
+    // pushed apart: one more entry in the literal above exceeds json!'s recursion limit
+    list.push(json!({"name":"capture_view",
+        "description":"Take a PNG picture of what the document's canvas shows now (at most 1600 px on the long side), to check a layout by eye. Call fit_view first to get every node in the picture.",
+        "inputSchema":{"type":"object","properties":{}}}));
     let line_style = json!({
         "strokeStyle": {"enum": ["solid", "dashed", null]},
         "strokeWidth": {"type": ["number", "null"], "exclusiveMinimum": 0},
@@ -328,6 +332,8 @@ pub trait WindowShell: Send + Sync {
     fn close(&self, id: &str) -> Result<(), String>;
     fn focus(&self, id: &str) -> Result<(), String>;
     fn fit(&self, id: &str) -> Result<(), String>;
+    /// A base64 PNG of the window's canvas as drawn now.
+    fn capture(&self, id: &str) -> Result<String, String>;
     fn close_one(&self, id: &str, document: &str, confirm: bool) -> Result<String, String>;
     /// Sets how the window's canvas zooms, one of `ZOOM_MODES`.
     fn zoom_mode(&self, id: &str, mode: &str) -> Result<(), String>;
@@ -436,6 +442,13 @@ fn call(server: &WindowTools, params: &Value) -> Result<String, String> {
             "documentId로 편집하려면 get_dag의 최상위 version을 expectedVersion으로 보내세요."
                 .into(),
         );
+    }
+    if name == "capture_view" {
+        // outside with_target: the webview may call back into the windows while it draws
+        let id = server
+            .windows
+            .with_target(window, document, |id, _| Ok(id.to_owned()))?;
+        return server.shell.capture(&id);
     }
     server
         .windows
@@ -760,13 +773,13 @@ fn rpc(live: &WindowTools, req: &Value, modern: bool) -> Option<Value> {
         }),
         "ping" if !modern => json!({}),
         "tools/list" => json!({ "tools": tools() }),
-        "tools/call" => {
-            let (text, is_error) = match call(live, &req["params"]) {
-                Ok(text) => (text, false),
-                Err(text) => (text, true),
-            };
-            json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
-        }
+        "tools/call" => match call(live, &req["params"]) {
+            Ok(png) if req["params"]["name"] == "capture_view" => {
+                json!({ "content": [{ "type": "image", "data": png, "mimeType": "image/png" }], "isError": false })
+            }
+            Ok(text) => json!({ "content": [{ "type": "text", "text": text }], "isError": false }),
+            Err(text) => json!({ "content": [{ "type": "text", "text": text }], "isError": true }),
+        },
         method => {
             return Some(
                 json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": format!("method not found: {method}") } }),
@@ -789,7 +802,12 @@ async fn mcp(
     headers: HeaderMap,
     Json(req): Json<Value>,
 ) -> Response {
-    if req["method"] == "tools/call" && req["params"]["name"] == "close_window" {
+    if req["method"] == "tools/call"
+        && matches!(
+            req["params"]["name"].as_str(),
+            Some("close_window" | "capture_view")
+        )
+    {
         return tauri::async_runtime::spawn_blocking(move || mcp_response(&live, headers, req))
             .await
             .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
@@ -869,6 +887,9 @@ mod tests {
             self.focused.lock().unwrap().push(format!("fit {id}"));
             Ok(())
         }
+        fn capture(&self, id: &str) -> Result<String, String> {
+            Ok(format!("png of {id}"))
+        }
         fn focus(&self, id: &str) -> Result<(), String> {
             self.focused.lock().unwrap().push(id.to_owned());
             Ok(())
@@ -947,6 +968,26 @@ mod tests {
         let result = tool(&live, "close_all_windows", json!({}));
         assert_eq!(result["content"][0]["text"], r#"{"closing":["w-1","w-2"]}"#);
         assert!(live.windows.list().is_empty());
+    }
+
+    #[test]
+    fn captures_a_known_window_as_image_content() {
+        let live = server();
+        assert!(tools()
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|tool| tool["name"] == "capture_view"
+                && tool["inputSchema"]["properties"]["documentId"].is_object()));
+        let result = tool(&live, "capture_view", json!({"window":"w-1"}));
+        assert_eq!(
+            result["content"],
+            json!([{"type":"image","data":"png of w-1","mimeType":"image/png"}])
+        );
+        assert_eq!(
+            tool(&live, "capture_view", json!({"window":"w-9"}))["isError"],
+            true
+        );
     }
 
     fn rpc(live: &WindowTools, req: &Value) -> Option<Value> {
@@ -1456,7 +1497,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            18
+            19
         );
         // the guide comes with the server: a pointer on connecting, the full text from a tool, without the skill's front matter
         assert!(init["result"]["instructions"]
