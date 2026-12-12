@@ -165,7 +165,19 @@ async fn open_node_link(link: String) -> Result<(), String> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Keep menu accelerators active in every window, including newly opened documents.
+    #[cfg(windows)]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<_, ()>::new("hide-menu-bar")
+            .on_window_ready(|window| {
+                if let Err(error) = window.hide_menu() {
+                    eprintln!("Could not hide the menu bar: {error}");
+                }
+            })
+            .build(),
+    );
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(inbound::LaunchFiles::default())
         .manage(PendingFiles::default())
