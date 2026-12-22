@@ -296,7 +296,7 @@ export function EditorPage() {
           <Button variant="outline" type="button" disabled={editor.pending || editor.locked} onClick={editor.open}><FolderOpen size={16} /> 열기</Button>
           <Button type="button" disabled={editor.pending} onClick={editor.save}><Save size={16} /> 저장</Button>
           <IconButton type="button" aria-label="PNG로 내보내기" title="지금 캔버스 화면을 PNG 이미지로 저장"
-            onClick={() => { if (canvas.current) canvasPng(canvas.current).then((data) => savePng(data, documentTitle ?? "FluffyDAG")).catch((cause: unknown) => editor.showError(String(cause))); }}>
+            onClick={() => { if (canvas.current) canvasPng(canvas.current).then((data) => savePng(data, documentTitle ?? "fluffy-dag")).catch((cause: unknown) => editor.showError(String(cause))); }}>
             <ImageDown size={16} /></IconButton>
           <span className="editor-divider" />
           <IconButton type="button" disabled={!editor.canUndo} aria-label="실행 취소" title="실행 취소 (Cmd+Z)" onClick={editor.undo}><Undo2 size={16} /></IconButton>

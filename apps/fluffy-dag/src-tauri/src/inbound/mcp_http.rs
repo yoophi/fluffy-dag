@@ -24,7 +24,7 @@ const ZOOM_MODES: [&str; 2] = ["free", "fit_view"];
 mod protocol;
 
 /// What every client is told on connecting. Short, because some clients show it with every tool.
-const INSTRUCTIONS: &str = "FluffyDAG shows the work plan the user is drawing as a DAG in its desktop app. \
+const INSTRUCTIONS: &str = "fluffy-dag shows the work plan the user is drawing as a DAG in its desktop app. \
 If the user supplied a documentId, send that UUID on all document calls. Use the top-level version from get_dag as expectedVersion when editing. Otherwise choose your window first: list_windows to identify the user's document, or open_window for your own new plan. \
 Use its ID as window on every subsequent call. Call get_instructions before reading or changing that DAG. \
 Use these tools when the user asks to show, plan or update work as a DAG, or to carry out the plan on the canvas.";
@@ -72,7 +72,7 @@ fn tools() -> Value {
     let mut tools = json!([
         {
             "name": "get_dag",
-            "description": "Read the DAG the user currently sees in the FluffyDAG desktop app, including their latest edits, \
+            "description": "Read the DAG the user currently sees in the fluffy-dag desktop app, including their latest edits, \
     together with `prompt`: the execution prompt the app composed from it (steps numbered in dependency order). \
     Call this before changing the DAG and whenever you need the user's current version. \
     `prompt` is empty for a moment right after `set_dag`; read again if you need it.",
@@ -85,7 +85,7 @@ fn tools() -> Value {
         },
         {
             "name": "set_dag",
-            "description": "Replace the whole DAG shown in the FluffyDAG desktop app; the canvas updates immediately and the user can keep editing it. \
+            "description": "Replace the whole DAG shown in the fluffy-dag desktop app; the canvas updates immediately and the user can keep editing it. \
     For a small change prefer `add_node`, `update_node`, `connect`, `update_edge` and `remove`, which leave everything else as the user arranged it. \
     A node is a task, a condition (`kind: \"condition\"`, drawn as a diamond), or a sub DAG (`kind: \"subdag\"` with a nested `dag` of its own nodes and edges, drawn as one box and run as one step). \
     A context node (`kind: \"context\"`) is not a step but guidance text in `prompt`; a line from it to a step marks that step as one it applies to, and with no lines it applies to everything. Every edge leaving a condition needs `branch`: \"then\" or \"else\". \
@@ -1507,7 +1507,7 @@ mod tests {
         let guide = tool(&live, "get_instructions", json!({}));
         let text = guide["content"][0]["text"].as_str().unwrap();
         assert!(
-            text.starts_with("# FluffyDAG")
+            text.starts_with("# fluffy-dag")
                 && text.contains("add_node")
                 && !text.contains("description:")
         );

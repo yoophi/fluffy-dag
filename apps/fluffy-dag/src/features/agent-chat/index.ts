@@ -7,12 +7,12 @@ import { useState } from "react";
 
 // The MCP tools take a window ID that changes between app runs, so each session is told its window once.
 const sessionNote = (window: string, documentId?: string) =>
-  `[FluffyDAG] 이 대화는 FluffyDAG 창 "${window}"에 열린 문서${documentId ? `(documentId "${documentId}")` : ""}에 대한 것입니다. `
+  `[fluffy-dag] 이 대화는 fluffy-dag 창 "${window}"에 열린 문서${documentId ? `(documentId "${documentId}")` : ""}에 대한 것입니다. `
   + `fluffy-dag MCP 도구의 window 에는 "${window}"를 쓰세요. `
   + `메시지가 @node#<id> "<제목>" 줄로 시작하면 사용자가 그 노드를 선택하고 한 말이며, <id>는 MCP 도구가 쓰는 노드 id 입니다.\n\n`;
 
 /** Matches the note whatever window it named: a resumed conversation began in an earlier app run. */
-export const sessionNotePattern = /^\[(?:FluffyDAG|PromptDAG)\][^\n]*\n\n/;
+export const sessionNotePattern = /^\[(?:fluffy-dag|FluffyDAG|PromptDAG)\][^\n]*\n\n/;
 
 /** Counts the documents this window has shown, so the agent starts over only when the document itself changes. */
 export function useDocumentGeneration(documentId: string | null) {

@@ -1,6 +1,6 @@
 {
   "name": "fluffy-dag",
-  "version": "2026.12.0",
-  "description": "Connect Claude Code to FluffyDAG: read and edit the work plan drawn as a DAG in the desktop app",
+  "version": "2026.12.1",
+  "description": "Connect Claude Code to fluffy-dag: read and edit the work plan drawn as a DAG in the desktop app",
   "author": { "name": "yoophi" }
 }

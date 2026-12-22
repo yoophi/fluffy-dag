@@ -1,12 +1,12 @@
 {
   "name": "fluffy-dag",
   "owner": { "name": "yoophi" },
-  "description": "FluffyDAG: draw agentic coding work as a DAG and compose the prompt to run",
+  "description": "fluffy-dag: draw agentic coding work as a DAG and compose the prompt to run",
   "plugins": [
     {
       "name": "fluffy-dag",
       "source": "./plugins/claude",
-      "description": "Connect your agent to FluffyDAG"
+      "description": "Connect your agent to fluffy-dag"
     }
   ]
 }

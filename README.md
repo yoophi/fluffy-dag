@@ -1,4 +1,4 @@
-# FluffyDAG
+# fluffy-dag
 
 에이전틱 코딩 프롬프트를 DAG로 그리고 고친 뒤, 실행용 프롬프트로 내보내는 데스크톱 앱이다. Tauri 2와 React Flow로 만들었다.
 
@@ -26,7 +26,7 @@ pnpm dev
 
 ## 버전 정책
 
-FluffyDAG 릴리스는 CalVer `YYYY.M.PATCH` 형식을 사용한다. `YYYY`는 릴리스 연도 네 자리, `M`은 앞에 0을 붙이지 않은 릴리스 월(1~12), `PATCH`는 같은 달에 릴리스할 때마다 증가하는 정수다. 예를 들어 `2026.11.2` 다음에 같은 달에 릴리스하면 `2026.11.3`이 된다.
+fluffy-dag 릴리스는 CalVer `YYYY.M.PATCH` 형식을 사용한다. `YYYY`는 릴리스 연도 네 자리, `M`은 앞에 0을 붙이지 않은 릴리스 월(1~12), `PATCH`는 같은 달에 릴리스할 때마다 증가하는 정수다. 예를 들어 `2026.11.2` 다음에 같은 달에 릴리스하면 `2026.11.3`이 된다.
 
 ## 조작
 
@@ -105,14 +105,14 @@ claude plugin install fluffy-dag@fluffy-dag --scope user
 
 ### Codex
 
-FluffyDAG 앱을 실행한 뒤 Codex CLI에서 플러그인을 설치한다.
+fluffy-dag 앱을 실행한 뒤 Codex CLI에서 플러그인을 설치한다.
 
 ```sh
 codex plugin marketplace add yoophi/fluffy-dag
 codex plugin add fluffy-dag@fluffy-dag
 ```
 
-새 Codex 세션에서 “FluffyDAG의 현재 계획을 읽어 줘”라고 하면 서버 지침에 따라 `get_instructions`와 `get_dag`를 호출한다.
+새 Codex 세션에서 “fluffy-dag의 현재 계획을 읽어 줘”라고 하면 서버 지침에 따라 `get_instructions`와 `get_dag`를 호출한다.
 
 ### MCP 직접 연결
 
@@ -163,7 +163,7 @@ claude mcp add --transport http fluffy-dag http://127.0.0.1:7438/mcp
 
 ## 문서 형식
 
-기본은 `.fluffydag` 파일이고 내용은 YAML이다. macOS에서는 Finder에서 `.fluffydag` 파일을 더블클릭하면 FluffyDAG가 그 문서를 새 창으로 연다. 예전 `.dag.yaml`·`.yml` 파일도 그대로 열고 저장하며, 파일 이름이 `.json`이면 같은 구조를 JSON으로 읽고 쓴다.
+기본은 `.fluffydag` 파일이고 내용은 YAML이다. macOS에서는 Finder에서 `.fluffydag` 파일을 더블클릭하면 fluffy-dag가 그 문서를 새 창으로 연다. 예전 `.dag.yaml`·`.yml` 파일도 그대로 열고 저장하며, 파일 이름이 `.json`이면 같은 구조를 JSON으로 읽고 쓴다.
 
 ```yaml
 version: 2

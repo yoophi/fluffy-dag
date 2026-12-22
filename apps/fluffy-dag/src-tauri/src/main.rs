@@ -283,7 +283,7 @@ fn main() {
             inbound::agent::mcp_url
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build FluffyDAG")
+        .expect("failed to build fluffy-dag")
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &_event {

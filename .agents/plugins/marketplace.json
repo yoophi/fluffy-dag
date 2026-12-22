@@ -1,6 +1,6 @@
 {
   "name": "fluffy-dag",
-  "interface": { "displayName": "FluffyDAG" },
+  "interface": { "displayName": "fluffy-dag" },
   "plugins": [
     {
       "name": "fluffy-dag",

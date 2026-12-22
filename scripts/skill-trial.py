@@ -1,4 +1,4 @@
-"""Run three independent Codex sessions against disposable FluffyDAG app instances.
+"""Run three independent Codex sessions against disposable fluffy-dag app instances.
 
 Build the debug desktop binary with scripts/smoke.sh first. Pass its path as
 the only argument. Requires a signed-in Codex CLI with --ignore-user-config.
@@ -77,7 +77,7 @@ def trial(index, prompt, binary):
                        "--sandbox", "read-only", "--json", "-c", f'mcp_servers.fluffy-dag.url="{url}"',
                        "-c", 'mcp_servers.fluffy-dag.default_tools_approval_mode="approve"',
                        "-c", 'model_reasoning_effort="low"',
-                       "FluffyDAG의 get_instructions 지침과 MCP 도구만 사용하세요. "
+                       "fluffy-dag의 get_instructions 지침과 MCP 도구만 사용하세요. "
                        "이 시험의 창 ID는 w-1입니다. 이 창의 초기 내용은 새 계획으로 교체하세요. " + prompt]
             run = subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=240)
             if run.returncode:
