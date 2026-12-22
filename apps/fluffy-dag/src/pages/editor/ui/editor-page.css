@@ -7,14 +7,13 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, select, textarea { font-family: inherit; }
-.editor select, .editor textarea { color: inherit; }
+.editor textarea { color: inherit; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-select:disabled { opacity: .45; cursor: default; }
 .editor { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; font-size: 13px; }
 
 .editor-identity { display: flex; align-items: center; gap: 8px; }
 .editor-identity span { margin-left: 6px; color: var(--muted-foreground); }
-.editor select, .editor-menu button {
+.editor-menu button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -27,14 +26,13 @@ select:disabled { opacity: .45; cursor: default; }
   white-space: nowrap;
   cursor: pointer;
 }
-.editor select { border-color: var(--input); }
-.editor select:hover:not(:disabled), .editor-menu button:hover:not(:disabled) { background: var(--muted); }
+.editor-menu button:hover:not(:disabled) { background: var(--muted); }
 .editor-divider { width: 1px; height: 22px; background: var(--border); }
 
 .editor-error {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: 60px;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -67,8 +65,7 @@ select:disabled { opacity: .45; cursor: default; }
 .editor-side h2 { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: 13px; }
 .editor-side p { margin: 0; color: var(--muted-foreground); }
 .editor-side label { display: flex; flex-direction: column; gap: 4px; color: var(--muted-foreground); font-weight: 600; }
-.editor .editor-side select { height: auto; }
-.editor-side input[type="color"], .editor-side select, .editor-side textarea {
+.editor-side input[type="color"], .editor-side textarea {
   padding: 7px 9px;
   border: 1px solid var(--input);
   border-radius: 6px;
@@ -191,10 +188,7 @@ select:disabled { opacity: .45; cursor: default; }
 
 .editor .editing-group .block-node { border-style: dashed; }
 
-.editor-zoom { display: flex; align-items: center; margin: 0 25px 24px 0; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); box-shadow: 0 4px 12px #51433113; }
-.editor-zoom output { min-width: 43px; text-align: center; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.editor-zoom .react-flow__controls-fitview { border-left: 1px solid var(--border); }
-.editor-zoom button[aria-pressed="true"] { background: var(--secondary); color: var(--primary); }
+.editor-zoom { margin: 0 25px 24px 0; }
 
 .agent-models { display: grid; gap: 12px; }
 .agent-models fieldset { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
@@ -220,7 +214,7 @@ select:disabled { opacity: .45; cursor: default; }
 .settings-dialog h3 { font-size: 14px; font-weight: 650; }
 .settings-dialog section > p { margin: 2px 0 12px; color: var(--muted-foreground); font-size: 12px; }
 
-.agent-bar { flex: none; margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--sidebar); font-size: 12px; }
+.agent-bar { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--foreground); }
 .agent-bar-model { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 6px; font-weight: 650; cursor: pointer; }
 .agent-bar-model:hover:not(:disabled) { background: var(--selection); }
 .agent-bar-model:disabled { opacity: .55; cursor: default; }
@@ -295,7 +289,7 @@ p.agent-message-agent { white-space: pre-wrap; }
 .agent-menu h3 .agent-bar-usage { letter-spacing: 0; }
 .agent-menu-account, .agent-menu-usage { padding: 0 8px 2px; color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
 .agent-menu-account { padding-top: 4px; }
-/* When the sidebar is narrow the state text gives way before the model name does. */
+/* When the status bar is narrow the state text gives way before the model name does. */
 .agent-bar-state { flex-shrink: 1000; }
 
 /* React Flow writes explicit dimensions on the outer node during a resize. */

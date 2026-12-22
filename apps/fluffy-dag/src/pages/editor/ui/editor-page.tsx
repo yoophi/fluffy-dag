@@ -1,4 +1,4 @@
-import { Button, DocumentBar, IconButton, Input, InspectorSection, Toolbar } from "@yoophi/app-kit-react";
+import { Button, DocumentBar, IconButton, Input, InspectorSection, Select, StatusBar, Toolbar } from "@yoophi/app-kit-react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@yoophi/app-kit-react/panels";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -22,7 +22,8 @@ import { canvasPng } from "./canvas-image";
 import { SettingsDialog } from "./settings-dialog";
 import "./editor-page.css";
 
-const controlKeys: Record<string, string> = { "+": "zoomin", "=": "zoomin", "-": "zoomout", f: "fitview", l: "interactive" };
+// the zoom bar's buttons, found by their label
+const controlKeys: Record<string, string> = { "+": "확대", "=": "확대", "-": "축소", f: "전체 맞춤", l: "조작 잠금" };
 const edgeOptions = { markerEnd: { type: MarkerType.ArrowClosed } };
 const deleteKeys = ["Backspace", "Delete"];
 // dragging on empty canvas draws a selection box, so panning moves to the middle button, scrolling, or Space + drag
@@ -75,13 +76,14 @@ export function EditorPage() {
   const { fitBounds, screenToFlowPosition } = useReactFlow();
   // the title being typed; it reaches the document on Enter or blur, so a half-typed title is never synced
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
-  // the window is named after its document, with the window id agents address it by
+  // the window is named after its document; the window id agents address it by stays in the header
   const documentTitle = editor.dag.title;
   useEffect(() => {
-    if (!isTauri()) return;
-    const current = getCurrentWindow();
-    void current.setTitle(`${documentTitle ?? "FluffyDAG"} · ${current.label}`);
+    if (isTauri()) void getCurrentWindow().setTitle(documentTitle || "제목 없는 문서");
   }, [documentTitle]);
+  // the File menu's 열기 and 저장 reach the same code as the toolbar buttons
+  const fileActions = useRef(editor);
+  fileActions.current = editor;
   const fitFrame = useRef(0);
   const fitDrawn = useCallback(() => {
     cancelAnimationFrame(fitFrame.current);
@@ -105,6 +107,10 @@ export function EditorPage() {
     const keep = (stop: () => void) => { if (disposed) stop(); else stops.push(stop); };
     void getCurrentWebviewWindow().listen("fit-view", fitDrawn).then(keep);
     void onZoomMode(setZoomMode).then(keep);
+    void getCurrentWebviewWindow().listen<string>("document-action", ({ payload }) => {
+      if (payload === "open-document") fileActions.current.open();
+      if (payload === "save-document") fileActions.current.save();
+    }).then(keep);
     // capped so an agent reading the picture gets a reasonable size
     void onCaptureView((request) => {
       if (!canvas.current) return void replyToCapture(request, { error: "캔버스가 없습니다" });
@@ -171,10 +177,10 @@ export function EditorPage() {
         !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu]"))) {
       const control = controlKeys[event.key.toLowerCase()];
       if (control) {
-        const button = canvas.current?.querySelector<HTMLButtonElement>(`.react-flow__controls-${control}`);
+        const button = canvas.current?.querySelector<HTMLButtonElement>(`.editor-zoom button[aria-label="${control}"]`);
         if (button && !button.disabled) {
           event.preventDefault();
-          if (control !== "interactive" || !event.repeat) button.click();
+          if (control !== "조작 잠금" || !event.repeat) button.click();
         }
       }
     }
@@ -192,8 +198,9 @@ export function EditorPage() {
       // in a text field Cmd+Z keeps undoing the typing
       case "z": if (!typing) { event.preventDefault(); if (event.shiftKey) editor.redo(); else editor.undo(); } break;
       case "y": if (!typing) { event.preventDefault(); editor.redo(); } break;
-      case "o": event.preventDefault(); editor.open(); break;
-      case "s": event.preventDefault(); editor.save(); break;
+      // in the app these two are File menu accelerators, which would fire a second time here
+      case "o": if (!isTauri()) { event.preventDefault(); editor.open(); } break;
+      case "s": if (!isTauri()) { event.preventDefault(); editor.save(); } break;
       case ",": event.preventDefault(); setSettings(true); break;
     }
   }
@@ -273,10 +280,11 @@ export function EditorPage() {
             }}
           />
           {isTauri() && <strong>{getCurrentWindow().label}</strong>}
-          <span role="status">{editor.pending ? "파일 선택 대기 중…" : editor.dirty ? "저장하지 않은 변경 있음" : fileName ?? "새 문서"}</span>
+          <span className="editor-file">{fileName ?? "새 문서"}</span>
+          <span role="status">{editor.pending ? "파일 선택 대기 중…" : editor.dirty ? "저장하지 않은 변경 있음" : ""}</span>
         </div>
         <Toolbar className="editor-actions" aria-label="문서 작업">
-          <select
+          <Select
             aria-label="템플릿에서 새로 만들기"
             value=""
             disabled={editor.pending || editor.locked}
@@ -284,7 +292,7 @@ export function EditorPage() {
           >
             <option value="" disabled>템플릿에서 새로 만들기</option>
             {editor.templateNames.map((name) => <option key={name}>{name}</option>)}
-          </select>
+          </Select>
           <Button variant="outline" type="button" disabled={editor.pending || editor.locked} onClick={editor.open}><FolderOpen size={16} /> 열기</Button>
           <Button type="button" disabled={editor.pending} onClick={editor.save}><Save size={16} /> 저장</Button>
           <IconButton type="button" aria-label="PNG로 내보내기" title="지금 캔버스 화면을 PNG 이미지로 저장"
@@ -413,7 +421,7 @@ export function EditorPage() {
               >
                 {subdagsExpanded ? <><EyeOff size={16} /> 서브 DAG 간략히</> : <><Eye size={16} /> 서브 DAG 펼쳐 보기</>}
               </Button>
-              <select
+              <Select
                 aria-label="완료한 작업 보기"
                 title="완료로 표시한 작업과 거기 연결된 선을 어떻게 보일지 고릅니다. 문서와 프롬프트는 바뀌지 않습니다"
                 value={doneView}
@@ -422,7 +430,7 @@ export function EditorPage() {
                 <option value="show">완료 작업: 보이기</option>
                 <option value="dim">완료 작업: 반투명</option>
                 <option value="hide">완료 작업: 숨기기</option>
-              </select>
+              </Select>
             </Panel>
             <ViewportPortal>
               {editor.guides.x !== undefined && <div className="editor-guide" data-axis="x" style={{ left: editor.guides.x }} />}
@@ -536,18 +544,18 @@ export function EditorPage() {
               <h2>선택한 연결선</h2>
               <p>{selectedEdge.source} → {selectedEdge.target}</p>
               <label>경로 모양
-                <select disabled={editor.locked} value={selectedEdge.data?.shape ?? "curve"} onChange={event => {
+                <Select disabled={editor.locked} value={selectedEdge.data?.shape ?? "curve"} onChange={event => {
                   const shape = edgeShapes.find(([shape]) => shape === event.target.value)?.[0];
                   editor.setEdgeStyle(selectedEdge.id, { shape });
                 }}>
                   {edgeShapes.map(([shape, label]) => <option key={label} value={shape ?? "curve"}>{label}</option>)}
-                </select>
+                </Select>
               </label>
               <label>선 종류
-                <select disabled={editor.locked} value={selectedEdge.data?.strokeStyle ?? (selectedEdge.animated ? "dashed" : "solid")}
+                <Select disabled={editor.locked} value={selectedEdge.data?.strokeStyle ?? (selectedEdge.animated ? "dashed" : "solid")}
                   onChange={event => editor.setEdgeStyle(selectedEdge.id, { strokeStyle: event.target.value === "dashed" ? "dashed" : "solid" })}>
                   <option value="solid">실선</option><option value="dashed">점선</option>
-                </select>
+                </Select>
               </label>
               {(["strokeWidth", "arrowSize"] as const).map(field => {
                 const value = selectedEdge.data?.[field];
@@ -622,37 +630,37 @@ export function EditorPage() {
                 ) : (
                   <label>
                     유형
-                    <select
+                    <Select
                       disabled={editor.locked}
                       value={editor.selected.type ?? "task"}
                       onChange={(event) => editor.setKind(event.target.value as "task" | "condition" | "context" | "note" | "text")}
                     >
                       {nodeKinds.map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {editor.selected.type === "text" && (
                   <label>
                     스타일
-                    <select
+                    <Select
                       disabled={editor.locked}
                       value={editor.selected.data.style ?? "body"}
                       onChange={(event) => editor.updateSelected({ style: event.target.value as TextStyle })}
                     >
                       {Object.entries(textStyles).map(([style, label]) => <option key={style} value={style}>{label}</option>)}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {showsProgress(editor.selected.type) && (
                   <label>
                     상태
-                    <select
+                    <Select
                       value={editor.selected.data.status ?? ""}
                       title="진행 중은 파란 테두리, 완료는 체크로 보인다. 완료한 작업은 프롬프트에서 건너뛸 작업으로 적힌다"
                       onChange={(event) => editor.setStatus(editor.selected!.id, (event.target.value || undefined) as Status | undefined)}
                     >
                       {nodeStates.map(([status, label]) => <option key={label} value={status ?? ""}>{label}</option>)}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {editor.selected.type === "condition" && (
@@ -687,22 +695,22 @@ export function EditorPage() {
                 </div>
                 <div className="editor-row">
                   <label>테두리 두께
-                    <select disabled={editor.locked} value={editor.selected.data.border?.width ?? ""}
+                    <Select disabled={editor.locked} value={editor.selected.data.border?.width ?? ""}
                       onChange={event => editor.updateSelected({ border: event.target.value === "" ? undefined : {
                         width: Number(event.target.value), style: editor.selected!.data.border?.style ?? "solid",
                       } })}>
                       <option value="">기본값</option>
                       {[0, 1, 2, 3, 4, 5].map(width => <option key={width} value={width}>{width ? `${width}px` : "없음"}</option>)}
-                    </select>
+                    </Select>
                   </label>
                   <label>테두리 종류
-                    <select disabled={editor.locked || editor.selected.data.border?.width === 0}
+                    <Select disabled={editor.locked || editor.selected.data.border?.width === 0}
                       value={editor.selected.data.border?.style ?? ""}
                       onChange={event => editor.updateSelected({ border: {
                         width: editor.selected!.data.border?.width ?? 1, style: event.target.value === "dashed" ? "dashed" : "solid",
                       } })}>
                       <option value="" disabled>기본값</option><option value="solid">실선</option><option value="dashed">점선</option>
-                    </select>
+                    </Select>
                   </label>
                 </div>
                 <div className="editor-row">
@@ -777,17 +785,18 @@ export function EditorPage() {
             </h2>
             <label className="editor-check">
               형식
-              <select value={format} onChange={(event) => setFormat(event.target.value as PromptFormat)}>
+              <Select value={format} onChange={(event) => setFormat(event.target.value as PromptFormat)}>
                 {Object.entries(promptFormats).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </Select>
             </label>
             <pre tabIndex={0}>{editor.prompts[format]}</pre>
           </section>
           )}
-          <AgentBar agent={agent} openSettings={() => setSettings(true)} />
         </aside>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <StatusBar start={<span>작업 {editor.dag.nodes.filter((node) => !node.kind).length}개</span>}
+        end={<AgentBar agent={agent} openSettings={() => setSettings(true)} />} />
       <dialog ref={branchDialog} aria-label="조건 분기 선택" onClose={() => setBranchConnection(null)}>
         <form method="dialog">
           <p>이 연결선을 어느 분기로 사용할까요?</p>

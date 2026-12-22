@@ -1,8 +1,8 @@
 import { Panel, useStore, useStoreApi, useReactFlow, type XYPosition } from "@xyflow/react";
-import { Focus, Lock, Maximize, Minus, Plus, ScanSearch, Unlock } from "lucide-react";
+import { Focus, Lock, ScanSearch, Unlock } from "lucide-react";
 import { useEffect, useState, type PointerEvent } from "react";
 
-import { IconButton } from "@yoophi/app-kit-react";
+import { IconButton, ZoomBar } from "@yoophi/app-kit-react";
 
 function localPoint(event: PointerEvent<HTMLDivElement>) {
   const box = event.currentTarget.getBoundingClientRect();
@@ -56,23 +56,20 @@ export function CanvasControls({ locked, fitting, onManualZoom, onToggleFit }: {
     void fitBounds({ ...start, width: stop.x - start.x, height: stop.y - start.y }, { padding: 0 });
   }
   return <>
-    <Panel position="bottom-right" className="editor-zoom" role="group" aria-label="캔버스 배율">
-      <IconButton type="button" className="react-flow__controls-zoomout" aria-label="축소" title="축소 (-)"
-        disabled={atMin} onClick={() => { onManualZoom(); void zoomOut(); }}><Minus size={16} /></IconButton>
-      <output aria-label="현재 배율">{percent}%</output>
-      <IconButton type="button" className="react-flow__controls-zoomin" aria-label="확대" title="확대 (+)"
-        disabled={atMax} onClick={() => { onManualZoom(); void zoomIn(); }}><Plus size={16} /></IconButton>
-      <IconButton type="button" className="react-flow__controls-fitview" aria-label="전체 맞춤" title="전체 맞춤 (F)"
-        onClick={() => void fitView()}><Maximize size={16} /></IconButton>
-      <IconButton type="button" aria-label="화면 맞춤 유지" title="화면 맞춤 유지" aria-pressed={fitting}
-        onClick={onToggleFit}><Focus size={16} /></IconButton>
-      <IconButton type="button" title="영역 확대 (Esc로 취소)" aria-label="영역 확대" aria-pressed={active}
-        onClick={() => active ? cancel() : setActive(true)}><ScanSearch size={16} /></IconButton>
-      {!locked && <IconButton type="button" className="react-flow__controls-interactive"
-        aria-label="조작 잠금" title="조작 잠금·해제 (L)" aria-pressed={!interactive}
-        onClick={() => store.setState({ nodesDraggable: !interactive, nodesConnectable: !interactive, elementsSelectable: !interactive })}>
-        {interactive ? <Unlock size={16} /> : <Lock size={16} />}
-      </IconButton>}
+    <Panel position="bottom-right" className="editor-zoom">
+      <ZoomBar aria-label="캔버스 배율" percent={percent} canZoomOut={!atMin} canZoomIn={!atMax}
+        onZoomOut={() => { onManualZoom(); void zoomOut(); }} onZoomIn={() => { onManualZoom(); void zoomIn(); }}
+        onFit={() => void fitView()}>
+        <IconButton type="button" aria-label="화면 맞춤 유지" title="화면 맞춤 유지" aria-pressed={fitting}
+          onClick={onToggleFit}><Focus size={16} /></IconButton>
+        <IconButton type="button" title="영역 확대 (Esc로 취소)" aria-label="영역 확대" aria-pressed={active}
+          onClick={() => active ? cancel() : setActive(true)}><ScanSearch size={16} /></IconButton>
+        {!locked && <IconButton type="button"
+          aria-label="조작 잠금" title="조작 잠금·해제 (L)" aria-pressed={!interactive}
+          onClick={() => store.setState({ nodesDraggable: !interactive, nodesConnectable: !interactive, elementsSelectable: !interactive })}>
+          {interactive ? <Unlock size={16} /> : <Lock size={16} />}
+        </IconButton>}
+      </ZoomBar>
     </Panel>
     {active && <div className="editor-region-zoom"
       onPointerDown={event => {

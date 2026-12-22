@@ -8,13 +8,17 @@ mod infrastructure;
 use application::DocumentWindows;
 use std::sync::Arc;
 use tauri::{
-    menu::{Menu, MenuItem, WINDOW_SUBMENU_ID},
+    menu::{Menu, MenuItem, Submenu, WINDOW_SUBMENU_ID},
     AppHandle, Emitter, Listener, Manager, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
 
-fn document_window_title(id: &str) -> String {
-    format!("FluffyDAG · {id}")
+/// A window is named after its document; agents address it by its id, which the header shows.
+fn document_window_title(title: Option<&str>) -> String {
+    title
+        .filter(|title| !title.is_empty())
+        .unwrap_or("제목 없는 문서")
+        .to_owned()
 }
 
 fn open_document_window(app: &AppHandle) -> tauri::Result<String> {
@@ -27,7 +31,7 @@ fn open_document_window(app: &AppHandle) -> tauri::Result<String> {
     });
     let mut config = app.config().app.windows[0].clone();
     config.label = id.clone();
-    config.title = document_window_title(&id);
+    config.title = document_window_title(None);
     if let Err(error) =
         WebviewWindowBuilder::from_config(app, &config).and_then(|builder| builder.build())
     {
@@ -181,6 +185,19 @@ fn main() {
             if let Some(window_menu) = menu.get(WINDOW_SUBMENU_ID) {
                 window_menu.as_submenu_unchecked().prepend(&item)?;
             }
+            let open =
+                MenuItem::with_id(app, "open-document", "열기…", true, Some("CmdOrCtrl+O"))?;
+            let save = MenuItem::with_id(app, "save-document", "저장", true, Some("CmdOrCtrl+S"))?;
+            let actions: &[&dyn tauri::menu::IsMenuItem<_>] = &[&open, &save];
+            for item in menu.items()? {
+                if let Some(file) = item.as_submenu() {
+                    if file.text()? == "File" {
+                        file.insert_items(actions, 0)?;
+                        return Ok(menu);
+                    }
+                }
+            }
+            menu.prepend(&Submenu::with_items(app, "File", true, actions)?)?;
             Ok(menu)
         })
         .on_menu_event(|app, event| {
@@ -194,6 +211,19 @@ fn main() {
                             .show(|_| {});
                     }
                 });
+            } else if matches!(event.id().as_ref(), "open-document" | "save-document") {
+                // the focused window runs the same code as its toolbar's 열기 and 저장
+                if let Some(window) = app
+                    .webview_windows()
+                    .into_values()
+                    .find(|window| window.is_focused().unwrap_or(false))
+                {
+                    let _ = app.emit_to(
+                        tauri::EventTarget::webview_window(window.label()),
+                        "document-action",
+                        event.id().as_ref(),
+                    );
+                }
             }
         })
         .on_window_event(|window, event| {

@@ -37,8 +37,8 @@ pub async fn open_dag(app: AppHandle) -> Result<Option<OpenedDocument>, String> 
         let Some(path) = document_path(|| {
             app.dialog()
                 .file()
-                .set_title("Open DAG")
-                .add_filter("DAG document", &["yaml", "yml", "json"])
+                .set_title("DAG 열기")
+                .add_filter("DAG 문서", &["fluffydag", "yaml", "yml", "json"])
                 .blocking_pick_file()
         })?
         else {
@@ -65,8 +65,8 @@ pub async fn save_png(app: AppHandle, data: String, name: String) -> Result<bool
         let Some(file) = app
             .dialog()
             .file()
-            .set_title("Export PNG")
-            .add_filter("PNG image", &["png"])
+            .set_title("PNG로 내보내기")
+            .add_filter("PNG 이미지", &["png"])
             .set_file_name(format!("{name}.png"))
             .blocking_save_file()
         else {
@@ -117,9 +117,9 @@ pub async fn save_dag(
         let mut dialog = app
             .dialog()
             .file()
-            .set_title("Save DAG")
-            .add_filter("DAG document", &["yaml", "yml", "json"])
-            .set_file_name("Untitled.dag.yaml");
+            .set_title("DAG 저장")
+            .add_filter("DAG 문서", &["fluffydag", "yaml", "yml", "json"])
+            .set_file_name("Untitled.fluffydag");
         if let Some(previous_path) = origin.path.as_deref().map(Path::new) {
             if let Some(name) = previous_path.file_name().and_then(|name| name.to_str()) {
                 dialog = dialog.set_file_name(name);

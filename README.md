@@ -11,7 +11,7 @@ flowchart LR
   A[코딩 에이전트] -- "MCP get_dag / set_dag" --> L
   L -- "에이전트가 바꾸면" --> C
   C --> P[실행 프롬프트]
-  C -- "저장 · 열기" --> F[(.dag.yaml)]
+  C -- "저장 · 열기" --> F[(.fluffydag)]
 ```
 
 ## 실행
@@ -163,7 +163,7 @@ claude mcp add --transport http fluffy-dag http://127.0.0.1:7438/mcp
 
 ## 문서 형식
 
-기본은 YAML(`.dag.yaml`)이고, 파일 이름이 `.json`이면 같은 구조를 JSON으로 읽고 쓴다.
+기본은 `.fluffydag` 파일이고 내용은 YAML이다. macOS에서는 Finder에서 `.fluffydag` 파일을 더블클릭하면 FluffyDAG가 그 문서를 새 창으로 연다. 예전 `.dag.yaml`·`.yml` 파일도 그대로 열고 저장하며, 파일 이름이 `.json`이면 같은 구조를 JSON으로 읽고 쓴다.
 
 ```yaml
 version: 2

@@ -355,7 +355,7 @@ fn call(server: &WindowTools, params: &Value) -> Result<String, String> {
                 .map(|(id, live)| {
                     live.read(|state| {
                         json!({
-                            "title": state.dag.title.as_ref().map_or_else(|| crate::document_window_title(&id), |title| format!("{title} · {id}")), "id": id,
+                            "title": crate::document_window_title(state.dag.title.as_deref()), "id": id,
                             "path": state.path, "documentId": state.dag.document_id, "nodeCount": state.dag.nodes.len()
                         })
                     })

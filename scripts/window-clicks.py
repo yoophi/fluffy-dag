@@ -104,15 +104,18 @@ def exercise_window(driver, path):
     assert {n[0] for n in before["nodes"]} == {"delivery", "analyze", "design", "implement", "test", "verify", "report"} and len(set(before["edges"])) == 6
 
     by_text("button", "저장").click()
-    status = ".editor-identity [role=status]"
-    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, status).text == path.name)
+    # saved: the header names the file and its save state has nothing left to say
+    def saved_as_path(d):
+        return (d.find_element(By.CSS_SELECTOR, ".editor-file").text == path.name
+                and d.find_element(By.CSS_SELECTOR, ".editor-identity [role=status]").text == "")
+    wait.until(saved_as_path)
     saved = path.read_bytes()
     assert b"version: 2" in saved and b"status: done" in saved and b"#32a456" in saved
 
     Select(driver.find_element(By.CSS_SELECTOR, 'select[aria-label="템플릿에서 새로 만들기"]')).select_by_visible_text("빈 문서")
     wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, nodes))
     by_text("button", "열기").click()
-    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, status).text == path.name and canvas() == before)
+    wait.until(lambda d: saved_as_path(d) and canvas() == before)
     # Re-serialize the reloaded document to check fields that aren't painted on the canvas.
     path.unlink()
     by_text("button", "저장").click()

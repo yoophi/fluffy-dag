@@ -29,7 +29,7 @@ const sessionLabel = {
   uncertain: "연결 확인 필요", failed: "세션 오류", closed: "종료됨", lost: "연결 끊김",
 };
 
-/** Sidebar footer: the agent connection state and the model picker. */
+/** In the window status bar: the agent connection state and the model picker. */
 export function AgentBar({ agent, openSettings }: { agent: Agent; openSettings: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const state = agent.connection === "reconnecting" ? "서버 재연결 중"
@@ -44,7 +44,7 @@ export function AgentBar({ agent, openSettings }: { agent: Agent; openSettings: 
   const identity = [account?.email, account?.plan, account?.organization].filter(Boolean).join(" · ");
   const percent = agent.usage?.size ? Math.round(100 * agent.usage.used / agent.usage.size) : null;
   return (
-    <footer className="agent-bar" aria-label="에이전트">
+    <div className="agent-bar" role="group" aria-label="에이전트">
       <button type="button" className="agent-bar-model" popoverTarget="agent-menu" disabled={!agent.agent} aria-label="모델 선택">
         <span className="agent-dot" data-tone={tone} aria-hidden="true" />
         <span className="agent-bar-name">{model ?? agent.agent?.label ?? "에이전트"}</span>
@@ -76,6 +76,6 @@ export function AgentBar({ agent, openSettings }: { agent: Agent; openSettings: 
           <Settings size={15} aria-hidden="true" /><span>설정…</span><kbd>⌘,</kbd>
         </button>
       </div>
-    </footer>
+    </div>
   );
 }
