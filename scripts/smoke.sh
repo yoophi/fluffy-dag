@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 # its own port, so it can run next to an app that is already open
 export FLUFFY_DAG_MCP_ADDR="${FLUFFY_DAG_MCP_ADDR:-${PROMPT_DAG_MCP_ADDR:-127.0.0.1:7439}}"
 URL="http://$FLUFFY_DAG_MCP_ADDR/mcp"
+# the app is killed with unsaved changes, which must not turn up as drafts in the installed app
+export FLUFFY_DATA_DIR="$(mktemp -d)"
 
 pnpm --filter @yoophi/fluffy-dag tauri build --debug --no-bundle --runner cargo-gc
 

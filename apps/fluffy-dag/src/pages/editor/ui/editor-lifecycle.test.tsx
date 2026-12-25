@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type Dag } from "../../../entities/dag";
 import * as files from "../../../entities/dag/api/documents";
 import { useEditor } from "../../../features/edit-dag";
+import * as kept from "../../../features/drafts/api";
+import * as recorded from "../../../features/history/api";
 
 const nativeWindow = vi.hoisted(() => ({ label: "w-test", onCloseRequested: vi.fn(), destroy: vi.fn() }));
 vi.mock("@tauri-apps/api/core", async (original) => ({
@@ -13,6 +15,8 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => nativeWindow }));
 vi.mock("../../../entities/dag/api/documents");
+vi.mock("../../../features/drafts/api");
+vi.mock("../../../features/history/api");
 
 type Edit = { document: Dag; revision: number };
 type Editor = ReturnType<typeof useEditor>;
@@ -52,18 +56,37 @@ async function open(document: Dag, revision: number, path = "/A.yaml") {
   await act(async () => { editor.open(); });
 }
 
-async function closeWindow() {
+/** Closes the window; `choice` answers the question about unsaved work, which must then be asked. */
+async function closeWindow(choice?: "save" | "keep" | "discard" | "cancel") {
   const preventDefault = vi.fn();
   const handler = nativeWindow.onCloseRequested.mock.calls[0][0];
-  await act(async () => { await handler({ preventDefault }); });
+  let closing!: Promise<void>;
+  await act(async () => { closing = handler({ preventDefault }); });
+  if (choice) await answer(choice);
+  else expect(editor.drafts.asking).toBeNull();
+  await act(async () => { await closing; });
   return preventDefault;
+}
+
+async function answer(choice: "save" | "keep" | "discard" | "cancel") {
+  expect(editor.drafts.asking).not.toBeNull();
+  await act(async () => editor.drafts.asking!(choice));
+}
+
+async function pause() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(600); });
 }
 
 beforeEach(async () => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.mocked(kept.listDrafts).mockResolvedValue([]);
+  vi.mocked(kept.boundDraft).mockResolvedValue(null);
+  vi.mocked(recorded.openHistory).mockResolvedValue("history-of-file");
+  vi.mocked(recorded.bindHistory).mockImplementation(async (id) => id);
+  vi.mocked(kept.onFlushDrafts).mockResolvedValue(() => {});
+  vi.mocked(kept.onShowDrafts).mockResolvedValue(() => {});
   vi.mocked(files.onAgentDocument).mockImplementation(async (listener) => { emit = listener; return () => {}; });
   vi.mocked(files.onCloseWindow).mockResolvedValue(() => {});
   vi.mocked(files.onRunState).mockResolvedValue(() => {});
@@ -95,7 +118,12 @@ test("open applies the newest buffered edit for the incoming UUID and filters ol
   vi.mocked(files.openDocument).mockResolvedValueOnce({ document: b, path: "/B.yaml" });
   vi.mocked(files.switchDocument).mockReturnValueOnce(switchReply.promise);
   await act(async () => { editor.open(); });
-  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("저장하지 않은 문서 변경"));
+  await answer("keep");
+  // the outgoing work is written and let go before the next document takes the window over
+  expect(kept.keepDraft).toHaveBeenLastCalledWith(expect.objectContaining({
+    path: "/A.yaml", document: expect.objectContaining({ documentId: a.documentId }),
+  }));
+  expect(kept.releaseDraft).toHaveBeenCalledOnce();
   expect(editor.pending).toBe(true);
   expect(editor.dag.documentId).toBe(a.documentId);
   await act(async () => {
@@ -191,32 +219,127 @@ test.each(["same file", "fork"])("a %s save keeps the disk snapshot distinct fro
   expect(editor.error).toBeNull();
 });
 
-test("closing protects unsaved document changes", async () => {
-  await open(sample(), 1);
+test("unsaved work reaches the disk by itself and leaves it once saved", async () => {
+  const a = sample();
+  await open(a, 1);
+  await pause();
+  expect(kept.keepDraft).not.toHaveBeenCalled();
   await act(async () => editor.setStatus("local", "doing"));
-  vi.mocked(window.confirm).mockReturnValue(false);
-  expect(await closeWindow()).toHaveBeenCalledOnce();
-  const warning = vi.mocked(window.confirm).mock.lastCall?.[0];
-  expect(warning).toContain("저장하지 않은 문서 변경");
-  vi.mocked(window.confirm).mockReturnValue(true);
-  expect(await closeWindow()).not.toHaveBeenCalled();
+  await pause();
+  expect(kept.keepDraft).toHaveBeenLastCalledWith(expect.objectContaining({ path: "/A.yaml", document: editor.dag }));
+  expect(kept.dropDraft).not.toHaveBeenCalled();
+  vi.mocked(files.saveDocument).mockResolvedValueOnce({ document: editor.dag, revision: 1, path: "/A.yaml" });
+  await act(async () => { editor.save(); });
+  expect(editor.dirty).toBe(false);
+  expect(kept.dropDraft).toHaveBeenCalled();
 });
 
-test("MCP close identifies unsaved changes without a dialog, honors a cancellation and closes an approved window", async () => {
+test("closing asks about unsaved work and deletes its draft only when told to", async () => {
+  await open(sample(), 1);
+  await act(async () => editor.setStatus("local", "doing"));
+  expect(await closeWindow("cancel")).toHaveBeenCalledOnce();
+  expect(kept.dropDraft).not.toHaveBeenCalled();
+  expect(await closeWindow("keep")).not.toHaveBeenCalled();
+  expect(kept.keepDraft).toHaveBeenCalled();
+  expect(kept.releaseDraft).toHaveBeenCalledOnce();
+  expect(kept.dropDraft).not.toHaveBeenCalled();
+  expect(await closeWindow("discard")).not.toHaveBeenCalled();
+  expect(kept.dropDraft).toHaveBeenCalledOnce();
+});
+
+test("closing after a cancelled save stays open", async () => {
+  await open(sample(), 1);
+  await act(async () => editor.setStatus("local", "doing"));
+  vi.mocked(files.saveDocument).mockResolvedValueOnce(null);
+  expect(await closeWindow("save")).toHaveBeenCalledOnce();
+  expect(kept.dropDraft).not.toHaveBeenCalled();
+});
+
+test("a kept draft comes back as unsaved work under its own document id", async () => {
+  const a = sample();
+  const draft = { id: "draft", title: "A", path: null, keptAt: 1, history: null };
+  vi.mocked(kept.claimDraft).mockResolvedValueOnce({ ...draft, document: a });
+  vi.mocked(files.switchDocument).mockResolvedValueOnce(1);
+  await act(async () => { await editor.drafts.open(draft); });
+  expect(editor.dag.documentId).toBe(a.documentId);
+  expect(editor.dag.workspace).toEqual(a.workspace);
+  expect(editor.dirty).toBe(true);
+  // this window is taken now, so the next draft gets its own
+  await act(async () => { await editor.drafts.open({ ...draft, id: "other" }); });
+  expect(kept.openDraftWindow).toHaveBeenCalledWith("other");
+});
+
+test("a draft that fails to load is let go, never deleted", async () => {
+  const draft = { id: "draft", title: "A", path: null, keptAt: 1, history: null };
+  vi.mocked(kept.claimDraft).mockResolvedValueOnce({ ...draft, document: sample() });
+  vi.mocked(files.switchDocument).mockRejectedValueOnce(new Error("already open"));
+  await act(async () => { await editor.drafts.open(draft); });
+  await pause();
+  expect(editor.error).toContain("already open");
+  expect(kept.releaseDraft).toHaveBeenCalledOnce();
+  expect(kept.dropDraft).not.toHaveBeenCalled();
+});
+
+test("MCP close reports unsaved changes without a dialog, honors a cancellation and closes an approved window", async () => {
   const a = sample();
   await open(a, 1);
   await act(async () => editor.setStatus("local", "doing"));
   const close = vi.mocked(files.onCloseWindow).mock.calls[0][0];
   const request = { documentId: a.documentId!, reply: "receipt", confirm: false };
-  const send = async (confirm: boolean) => { await act(async () => { await close({ ...request, confirm }); }); };
+  const send = async (confirm: boolean) => { await act(async () => { void close({ ...request, confirm }); }); };
   await send(false);
   expect(files.replyToClose).toHaveBeenLastCalledWith(request, "blocked", "저장하지 않은 문서 변경");
-  expect(window.confirm).not.toHaveBeenCalled();
-  // The Tauri dialog plugin replaces window.confirm with an asynchronous native dialog.
-  vi.mocked(window.confirm).mockImplementation((() => Promise.resolve(false)) as unknown as typeof window.confirm);
+  expect(editor.drafts.asking).toBeNull();
   await send(true);
+  await answer("cancel");
   expect(nativeWindow.destroy).not.toHaveBeenCalled();
-  vi.mocked(window.confirm).mockReturnValue(true);
   await send(true);
+  await answer("keep");
+  expect(kept.releaseDraft).toHaveBeenCalledOnce();
   expect(nativeWindow.destroy).toHaveBeenCalledTimes(1);
+});
+
+/** What was recorded so far: who, in which history, and the title of the first node. */
+function records() {
+  return vi.mocked(recorded.recordHistory).mock.calls.map(([id, by, document]) => [id, by, (document as Dag).nodes[0].title]);
+}
+
+test("the edit history tells the user's changes from those an agent made", async () => {
+  const document = sample();
+  await open(document, 1);
+  await act(async () => { emit({ document: title(document, "local", "by agent"), revision: 2 }); });
+  await act(async () => editor.setTitle("by me"));
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(records()).toEqual([
+    ["history-of-file", "file", "local"], ["history-of-file", "agent", "by agent"], ["history-of-file", "me", "by agent"],
+  ]);
+  expect(vi.mocked(recorded.recordHistory).mock.calls[2][2]).toMatchObject({ title: "by me" });
+  expect(vi.mocked(recorded.recordHistory).mock.calls[2][2]).not.toHaveProperty("documentId");
+});
+
+test("restoring a version is the user's own edit of the same document", async () => {
+  const document = sample();
+  await open(document, 1);
+  const id = editor.dag.documentId;
+  await act(async () => { emit({ document: title(document, "local", "by agent"), revision: 2 }); });
+  vi.mocked(recorded.listHistory).mockResolvedValue([{ name: "2", at: 2, by: "agent" }, { name: "1", at: 1, by: "file" }]);
+  const { documentId: _, workspace: __, ...earlier } = document;
+  vi.mocked(recorded.readHistory).mockResolvedValue(earlier);
+  await act(async () => editor.versions.show());
+  await act(async () => editor.versions.view(editor.versions.versions![1]));
+  await act(async () => { editor.restoreVersion(editor.versions.viewing!.document); editor.versions.close(); });
+  expect(editor.dag).toMatchObject({ documentId: id, nodes: [{ title: "local" }, { title: "remote" }] });
+  expect(editor.dirty).toBe(false);
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(records().pop()).toEqual(["history-of-file", "me", "local"]);
+});
+
+test("a history that cannot be opened never mixes two documents", async () => {
+  await open(sample(), 1);
+  vi.mocked(recorded.openHistory).mockRejectedValueOnce("disk");
+  await open(sample(), 2, "/B.yaml");
+  await act(async () => editor.setStatus("local", "doing"));
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(records().every(([id]) => id !== "history-of-file")).toBe(true);
+  expect(editor.error).toContain("disk");
 });

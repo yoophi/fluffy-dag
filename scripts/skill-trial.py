@@ -60,7 +60,7 @@ def trial(index, prompt, binary):
     address = f"127.0.0.1:{port}"
     url = f"http://{address}/mcp"
     with tempfile.TemporaryDirectory() as work:
-        app = subprocess.Popen([binary], cwd=work, env={**os.environ, "FLUFFY_DAG_MCP_ADDR": address})
+        app = subprocess.Popen([binary], cwd=work, env={**os.environ, "FLUFFY_DAG_MCP_ADDR": address, "FLUFFY_DATA_DIR": f"{work}/drafts"})
         try:
             for _ in range(90):
                 if app.poll() is not None:

@@ -1,1 +1,1 @@
-export { useEditor } from "./model/use-editor";
+export { useEditor, type DagContent } from "./model/use-editor";

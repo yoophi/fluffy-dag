@@ -6,6 +6,8 @@ mod inbound;
 mod infrastructure;
 
 use application::DocumentWindows;
+use inbound::drafts::{self, Drafts};
+use inbound::history::{self, History};
 use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem, Submenu, WINDOW_SUBMENU_ID},
@@ -21,7 +23,8 @@ fn document_window_title(title: Option<&str>) -> String {
         .to_owned()
 }
 
-fn open_document_window(app: &AppHandle) -> tauri::Result<String> {
+/// `draft` is the kept work the window loads instead of the starter document.
+fn open_document_window(app: &AppHandle, draft: Option<&str>) -> Result<String, String> {
     let windows = app.state::<Arc<DocumentWindows>>();
     let id = windows.register(|id| {
         Box::new(infrastructure::TauriNotifier {
@@ -32,13 +35,25 @@ fn open_document_window(app: &AppHandle) -> tauri::Result<String> {
     let mut config = app.config().app.windows[0].clone();
     config.label = id.clone();
     config.title = document_window_title(None);
-    if let Err(error) =
-        WebviewWindowBuilder::from_config(app, &config).and_then(|builder| builder.build())
-    {
+    let drafts = app.state::<Drafts>();
+    let opened = draft
+        .map_or(Ok(()), |draft| drafts.claim(&id, draft).map(|_| ()))
+        .and_then(|()| {
+            WebviewWindowBuilder::from_config(app, &config)
+                .and_then(|builder| builder.build())
+                .map_err(|error| error.to_string())
+        });
+    if let Err(error) = opened {
+        drafts.release(&id);
         windows.remove(&id);
         return Err(error);
     }
     Ok(id)
+}
+
+#[tauri::command]
+async fn open_draft_window(app: AppHandle, id: String) -> Result<(), String> {
+    open_document_window(&app, Some(&id)).map(|_| ())
 }
 
 /// Files handed to the app before its windows exist.
@@ -47,7 +62,7 @@ struct PendingFiles(std::sync::Mutex<Vec<std::path::PathBuf>>);
 
 /// Opens a window that loads `path` instead of the starter document.
 fn open_file_window(app: &AppHandle, path: std::path::PathBuf) {
-    if let Err(error) = open_document_window(app).map(|id| {
+    if let Err(error) = open_document_window(app, None).map(|id| {
         app.state::<inbound::LaunchFiles>()
             .0
             .lock()
@@ -55,7 +70,7 @@ fn open_file_window(app: &AppHandle, path: std::path::PathBuf) {
             .insert(id, path)
     }) {
         app.dialog()
-            .message(error.to_string())
+            .message(error)
             .title("문서를 열 수 없습니다")
             .show(|_| {});
     }
@@ -97,7 +112,7 @@ impl AppWindows {
 
 impl inbound::mcp_http::WindowShell for AppWindows {
     fn open(&self) -> Result<String, String> {
-        open_document_window(&self.0).map_err(|error| error.to_string())
+        open_document_window(&self.0, None)
     }
     // close, not destroy: the webview's close handler still asks before dropping unsaved changes
     fn close(&self, id: &str) -> Result<(), String> {
@@ -175,6 +190,7 @@ fn main() {
         .manage(PendingFiles::default())
         .menu(|app| {
             let menu = Menu::default(app)?;
+            drafts::extend_menu(app, &menu)?;
             let item = MenuItem::with_id(
                 app,
                 "new-document-window",
@@ -185,8 +201,7 @@ fn main() {
             if let Some(window_menu) = menu.get(WINDOW_SUBMENU_ID) {
                 window_menu.as_submenu_unchecked().prepend(&item)?;
             }
-            let open =
-                MenuItem::with_id(app, "open-document", "열기…", true, Some("CmdOrCtrl+O"))?;
+            let open = MenuItem::with_id(app, "open-document", "열기…", true, Some("CmdOrCtrl+O"))?;
             let save = MenuItem::with_id(app, "save-document", "저장", true, Some("CmdOrCtrl+S"))?;
             let actions: &[&dyn tauri::menu::IsMenuItem<_>] = &[&open, &save];
             for item in menu.items()? {
@@ -201,12 +216,15 @@ fn main() {
             Ok(menu)
         })
         .on_menu_event(|app, event| {
-            if event.id() == "new-document-window" {
+            // macOS keeps the app running without windows, so the draft list needs one to show in
+            let show_drafts = event.id() == "show-drafts" && app.webview_windows().is_empty();
+            drafts::on_menu(app, event.id().as_ref());
+            if event.id() == "new-document-window" || show_drafts {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
-                    if let Err(error) = open_document_window(&app) {
+                    if let Err(error) = open_document_window(&app, None) {
                         app.dialog()
-                            .message(error.to_string())
+                            .message(error)
                             .title("새 창을 열 수 없습니다")
                             .show(|_| {});
                     }
@@ -234,11 +252,14 @@ fn main() {
                 window
                     .state::<inbound::agent::Desktop>()
                     .retire(window.label());
+                window.state::<Drafts>().release(window.label());
             }
         })
         .setup(|app| {
             let windows = Arc::new(DocumentWindows::default());
             app.manage(windows.clone());
+            app.manage(Drafts::new(app.handle())?);
+            app.manage(History::new(app.handle())?);
             let router = inbound::mcp_http::router(windows, AppWindows(app.handle().clone()));
 
             // bind here so a busy port fails the launch loudly instead of leaving a dead MCP endpoint
@@ -256,7 +277,7 @@ fn main() {
             // a launch from Finder or `open -a` delivers its files before setup; open those instead of the starter
             let files = std::mem::take(&mut *app.state::<PendingFiles>().0.lock().unwrap());
             if files.is_empty() {
-                open_document_window(app.handle())?;
+                open_document_window(app.handle(), None)?;
             }
             for path in files {
                 open_file_window(app.handle(), path);
@@ -269,6 +290,20 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             open_node_link,
+            open_draft_window,
+            drafts::keep_draft,
+            drafts::drop_draft,
+            drafts::release_draft,
+            drafts::list_drafts,
+            drafts::claim_draft,
+            drafts::bound_draft,
+            drafts::discard_draft,
+            history::open_history,
+            history::bind_history,
+            history::record_history,
+            history::list_history,
+            history::read_history,
+            history::forget_history,
             inbound::open_dag,
             inbound::launch_dag,
             inbound::save_dag,

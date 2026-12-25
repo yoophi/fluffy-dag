@@ -1,0 +1,17 @@
+.draft-dialog {
+  width: min(520px, calc(100vw - 48px)); max-height: calc(100dvh - 96px); margin: auto; padding: 18px 20px; overflow: auto;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--foreground);
+  box-shadow: 0 18px 60px #24342b40; font-family: var(--app-font);
+}
+.draft-dialog::backdrop { background: #223a3433; }
+.draft-dialog h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.draft-dialog p { margin: 6px 0 14px; color: var(--muted-foreground); font-size: 13px; }
+.draft-dialog ul { margin: 0 0 14px; padding: 0; list-style: none; }
+.draft-dialog li { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); }
+.draft-dialog li > div { flex: 1; min-width: 0; }
+.draft-dialog li :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-dialog li strong { font-size: 14px; }
+.draft-dialog li small { color: var(--muted-foreground); font-size: 12px; }
+.draft-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+.draft-dialog footer .draft-discard { margin-right: auto; }
+.draft-dialog .draft-discard { color: var(--destructive, #b42318); }

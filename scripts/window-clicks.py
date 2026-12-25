@@ -1,6 +1,7 @@
 """Linux WebDriver round trip through the actual Tauri editor and YAML store."""
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import urllib.request
@@ -202,7 +203,8 @@ def driver_ready(_):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "round-trip.dag.yaml"
-        env = dict(os.environ, FLUFFY_DAG_E2E_DOCUMENT=str(path), FLUFFY_DAG_MCP_ADDR="127.0.0.1:17438")
+        env = dict(os.environ, FLUFFY_DAG_E2E_DOCUMENT=str(path), FLUFFY_DAG_MCP_ADDR="127.0.0.1:17438",
+                   FLUFFY_DATA_DIR=str(Path(folder) / "drafts"))
         with subprocess.Popen(["tauri-driver"], env=env) as server:
             try:
                 WebDriverWait(server, 10).until(driver_ready)
@@ -212,6 +214,8 @@ if __name__ == "__main__":
                     exercise_window(driver, path)
                 # Run reports use their own document. A pending local edit from the
                 # sub-DAG scenario can otherwise be merged into the MCP fixture.
+                # Its draft would open the recovery dialog over the canvas.
+                shutil.rmtree(Path(folder) / "drafts", ignore_errors=True)
                 with webdriver.Remote(command_executor="http://127.0.0.1:4444", options=options) as driver:
                     WebDriverWait(driver, 20).until(
                         lambda d: d.find_element(By.CSS_SELECTOR, '.react-flow__node[data-id="analyze"]')

@@ -5,6 +5,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { addEdge, applyNodeChanges, useEdgesState, useNodesState, useReactFlow, type Connection, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useDrafts } from "../../drafts";
+import { useHistory } from "../../history";
 import {
   showsProgress, alignNodes, applyAgentDocument, documentBinding, sameCanvas, boxOf, distributeNodes, snapToGuides, type Alignment, type Guides,
   emptyRun, visibleRun, onCloseWindow, replyToClose, type CloseWindowRequest, getRunState, onRunState, setRunMode,
@@ -25,6 +28,12 @@ function documentPrompts(document: Dag) {
   return {
     markdown: composePrompt(document, "markdown"), xml: composePrompt(document, "xml"), checklist: composePrompt(document, "checklist"),
   };
+}
+
+/** What an edit history version holds: the document without the ids that tie it to a window. */
+export type DagContent = Omit<Dag, "documentId" | "workspace">;
+function contentOf({ documentId: _, workspace: __, ...content }: Dag): DagContent {
+  return content;
 }
 
 export function useEditor() {
@@ -85,6 +94,8 @@ export function useEditor() {
   const dag = useMemo(() => ({ ...graph, ...binding }), [graph, binding]);
   const graphSnapshot = useMemo(() => JSON.stringify(graph), [graph]);
   const snapshot = useMemo(() => JSON.stringify(dag), [dag]);
+  const content = useMemo<DagContent>(() => ({ ...graph, title: binding.title }), [graph, binding.title]);
+  const versions = useHistory(content, (cause) => setError(`편집 히스토리: ${String(cause)}`));
   // moving things around does not change the prompt, so it is only recomposed when the structure or wording does
   const structure = useMemo(() => JSON.stringify(graph, (key, value) =>
     key === "x" || key === "y" || key === "bend" || key === "sourceSide" || key === "targetSide" || key === "shape" || key === "width" || key === "height" ? undefined : value), [graph]);
@@ -150,9 +161,29 @@ export function useEditor() {
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
 
-  async function canLeaveDocument() {
-    return !dirtyRef.current || await window.confirm("저장하지 않은 문서 변경을 버릴까요?");
-  }
+  const pathRef = useRef(path);
+  pathRef.current = path;
+
+  const drafts = useDrafts<Dag>({
+    read: () => dirtyRef.current
+      ? { title: latest.current.title ?? pathRef.current?.split(/[/\\]/).pop() ?? "제목 없는 문서", path: pathRef.current, history: versions.id(), document: latest.current }
+      : null,
+    save: saveNow,
+    restore: async (draft) => {
+      await replace(draft.document, draft.path, false, draft.history);
+      setSaved("");
+    },
+    replaceable: (path) => attached.current && !busy.current && !runLock.current && !dirtyRef.current
+      && (pathRef.current === null || pathRef.current === path),
+    discarded: () => versions.forget(),
+    settle: () => versions.flush(),
+    onError: (cause) => setError(String(cause)),
+  }, [snapshot, saved, path]);
+  // the window listeners below are registered once, so they reach the current functions through this
+  const leaveDocument = useRef(drafts.leave);
+  leaveDocument.current = drafts.leave;
+  const flushVersions = useRef(versions.flush);
+  flushVersions.current = versions.flush;
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -164,18 +195,14 @@ export function useEditor() {
       try {
         if (activeId.current !== request.documentId) return blocked("창의 문서가 바뀌었습니다.");
         const unsaved = dirtyRef.current ? "저장하지 않은 문서 변경" : "";
-        const snapshot = JSON.stringify(latest.current);
         if (unsaved && !request.confirm) return blocked(unsaved);
-        if (unsaved) {
-          // Reply before the modal: the MCP caller need not wait for a human to choose.
-          await replyToClose(request, "confirmation_requested", unsaved);
-          if (!await window.confirm(`${unsaved}을 버리고 창을 닫을까요?`)) return;
-        } else {
-          await replyToClose(request, "closing");
-        }
-        if (activeId.current === request.documentId && snapshot === JSON.stringify(latest.current)) {
-          await getCurrentWindow().destroy();
-        }
+        // Reply before the modal: the MCP caller need not wait for a human to choose.
+        await (unsaved ? replyToClose(request, "confirmation_requested", unsaved) : replyToClose(request, "closing"));
+        const leave = await leaveDocument.current();
+        if (!leave) return;
+        await leave();
+        await flushVersions.current();
+        await getCurrentWindow().destroy();
       } catch (cause) {
         await blocked(String(cause));
       } finally {
@@ -194,7 +221,10 @@ export function useEditor() {
       busy.current = true;
       setPending(true);
       try {
-        if (!await canLeaveDocument()) event.preventDefault();
+        const leave = await leaveDocument.current();
+        if (!leave) return event.preventDefault();
+        await leave();
+        await flushVersions.current();
       } catch (cause) {
         event.preventDefault();
         setError(String(cause));
@@ -212,7 +242,12 @@ export function useEditor() {
     };
   }, []);
 
+  /** Everything that arrives this way was written over MCP. */
   function applyIncoming(incoming: Dag, revision: number) {
+    versions.byAgent(() => mergeIncoming(incoming, revision));
+  }
+
+  function mergeIncoming(incoming: Dag, revision: number) {
     if (!incomingEdits.current.shouldApply({ document: incoming, revision }, seenRevision.current, attached.current ? activeId.current : null)) return;
     const sameDocument = activeId.current === incoming.documentId;
     const canvas = fromDag(incoming);
@@ -273,12 +308,18 @@ export function useEditor() {
         }
         if (saved) {
           setPath(saved.path);
+          // the window was reloaded, or opened on a file by an agent
+          if (saved.path) versions.open(contentOf(rootDocument(saved.document)), saved.path);
           if (saved.revision > seenRevision.current) applyIncoming(saved.document, saved.revision);
         }
         attached.current = true;
         setLinked(true);
         const launched = saved ? null : await launchDocument();
-        if (launched && active()) await replace(launched.document, launched.path);
+        if (launched && active()) {
+          await replace(launched.document, launched.path);
+          await drafts.show(launched.path);
+        }
+        if (!saved && active()) await drafts.resume();
       },
       (cause) => setError(String(cause)),
     );
@@ -366,8 +407,8 @@ export function useEditor() {
     show(target.view, target.stack, false);
   }
 
-  async function replace(document: Dag, filePath: string | null) {
-    const normalized = rootDocument(document, filePath === null);
+  async function replace(document: Dag, filePath: string | null, template = filePath === null, versionsId?: string | null) {
+    const normalized = rootDocument(document, template);
     const nextBinding = { title: normalized.title, documentId: normalized.documentId, workspace: normalized.workspace };
     let newRevision = revision;
     if (isTauri()) {
@@ -377,6 +418,7 @@ export function useEditor() {
       } catch (cause) {
         const retained = incomingEdits.current.finishSwitch(activeId.current, seenRevision.current);
         if (retained) applyIncoming(retained.document, retained.revision);
+        drafts.touch();
         throw cause;
       }
     }
@@ -386,6 +428,7 @@ export function useEditor() {
     base.current = normalized;
     history.current = { past: [], future: [], present: null, restoring: false };
     setSteps({ undo: 0, redo: 0 });
+    versions.open(contentOf(normalized), filePath, versionsId);
     setSaved(filePath && !document.documentId ? "" : JSON.stringify(normalized));
     setBinding(nextBinding);
     setRevision(newRevision);
@@ -397,8 +440,47 @@ export function useEditor() {
     if (pendingEdit) applyIncoming(pendingEdit.document, pendingEdit.revision);
   }
 
+  /** Null to stay with this document, otherwise what to do with its unsaved work right before replacing it. */
   async function canReplace() {
-    return (!isTauri() || attached.current) && !runLock.current && await canLeaveDocument();
+    return (!isTauri() || attached.current) && !runLock.current ? drafts.leave() : null;
+  }
+
+  async function saveNow() {
+    await syncNow();
+    const sourceId = dag.documentId;
+    const forkId = crypto.randomUUID();
+    incomingEdits.current.beginSwitch(forkId);
+    try {
+      const result = await saveDocument(sourceId, forkId);
+      if (!result || activeId.current !== sourceId) return false;
+      const committed = rootDocument(result.document);
+      const disk = result.savedDocument ? rootDocument(result.savedDocument) : committed;
+      const fork = committed.documentId !== sourceId;
+      // Apply edits received while the picker was open, retaining any unflushed
+      // local input. The old UUID is still the merge base until the fork commits.
+      if (seenRevision.current < result.revision) {
+        applyIncoming({ ...committed, documentId: sourceId }, result.revision);
+      }
+      if (fork) {
+        const ws = latest.current.workspace;
+        const binding = { title: latest.current.title, documentId: committed.documentId, workspace: ws && { ...ws, sessionId: undefined } };
+        activeId.current = committed.documentId;
+        base.current = committed;
+        latest.current = { ...latest.current, ...binding };
+        setBinding(binding);
+      }
+      // rendered at once, so whoever saved in order to leave sees whether anything is still unsaved
+      flushSync(() => {
+        setPath(result.path);
+        setSaved(JSON.stringify(disk));
+      });
+      drafts.saved();
+      versions.bind(result.path);
+      return true;
+    } finally {
+      const retained = incomingEdits.current.finishSwitch(activeId.current, seenRevision.current);
+      if (retained) applyIncoming(retained.document, retained.revision);
+    }
   }
 
   async function runFileAction(action: () => Promise<void>) {
@@ -639,6 +721,15 @@ export function useEditor() {
     },
     canUndo: !locked && (steps.undo > 0 || (history.current.present !== null && history.current.present.key !== graphSnapshot)),
     canRedo: !locked && steps.redo > 0,
+    versions,
+    /** Puts an earlier version back as an edit of its own, which can be undone. */
+    restoreVersion: (version: DagContent) => {
+      if (runLock.current) return;
+      show(version, []);
+      // ids given out since then stay used
+      setSerial(Math.max(serial, lastSerial(version)));
+      setBinding((current) => ({ ...current, title: version.title }));
+    },
     undo: () => travel(true),
     redo: () => travel(false),
     canDistribute: nodes.filter((node) => node.selected).length > 2,
@@ -687,45 +778,20 @@ export function useEditor() {
     }),
     templateNames: Object.keys(templates),
     createFrom: (template: string) => void runFileAction(async () => {
-      if (templates[template] && await canReplace()) await replace(templates[template], null);
+      const leave = templates[template] && await canReplace();
+      if (!leave) return;
+      await leave();
+      await replace(templates[template], null);
     }),
     open: () => void runFileAction(async () => {
-      if (!await canReplace()) return;
-      const opened = await openDocument();
-      if (opened && !runLock.current) await replace(opened.document, opened.path);
+      const leave = await canReplace();
+      const opened = leave && await openDocument();
+      if (!opened || runLock.current) return;
+      await leave();
+      await replace(opened.document, opened.path);
+      await drafts.show(opened.path);
     }),
-    save: () => {
-      void runFileAction(async () => {
-        await syncNow();
-        const sourceId = dag.documentId;
-        const forkId = crypto.randomUUID();
-        incomingEdits.current.beginSwitch(forkId);
-        try {
-          const result = await saveDocument(sourceId, forkId);
-          if (!result || activeId.current !== sourceId) return;
-          const committed = rootDocument(result.document);
-          const disk = result.savedDocument ? rootDocument(result.savedDocument) : committed;
-          const fork = committed.documentId !== sourceId;
-          // Apply edits received while the picker was open, retaining any unflushed
-          // local input. The old UUID is still the merge base until the fork commits.
-          if (seenRevision.current < result.revision) {
-            applyIncoming({ ...committed, documentId: sourceId }, result.revision);
-          }
-          if (fork) {
-            const ws = latest.current.workspace;
-            const binding = { title: latest.current.title, documentId: committed.documentId, workspace: ws && { ...ws, sessionId: undefined } };
-            activeId.current = committed.documentId;
-            base.current = committed;
-            latest.current = { ...latest.current, ...binding };
-            setBinding(binding);
-          }
-          setPath(result.path);
-          setSaved(JSON.stringify(disk));
-        } finally {
-          const retained = incomingEdits.current.finishSwitch(activeId.current, seenRevision.current);
-          if (retained) applyIncoming(retained.document, retained.revision);
-        }
-      });
-    },
+    save: () => void runFileAction(async () => { await saveNow(); }),
+    drafts,
   };
 }

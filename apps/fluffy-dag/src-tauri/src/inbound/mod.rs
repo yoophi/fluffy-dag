@@ -1,4 +1,6 @@
 pub mod agent;
+pub mod drafts;
+pub mod history;
 pub mod mcp_http;
 
 use crate::{

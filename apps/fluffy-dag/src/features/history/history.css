@@ -1,0 +1,26 @@
+.history-dialog {
+  width: calc(100vw - 48px); height: calc(100dvh - 48px); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--foreground);
+  box-shadow: 0 18px 60px #24342b40; font-family: var(--app-font);
+}
+.history-dialog[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 250px; }
+.history-dialog::backdrop { background: #223a3433; }
+.history-dialog > header, .history-dialog > footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
+.history-dialog > header { justify-content: space-between; border-bottom: 1px solid var(--border); }
+.history-dialog > footer { border-top: 1px solid var(--border); }
+.history-dialog > footer span { margin-right: auto; color: var(--muted-foreground); font-size: 12px; }
+.history-dialog h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.history-view { position: relative; min-width: 0; overflow: hidden; background: var(--background); }
+.history-view > p { margin: 0; padding: 32px; color: var(--muted-foreground); font-size: 13px; }
+.history-document { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.history-document > :first-child { flex: 1; min-height: 0; }
+.history-detail { max-height: 32%; margin: 0; padding: 12px 16px; overflow: auto; border-top: 1px solid var(--border); background: var(--card); font-size: 13px; white-space: pre-wrap; }
+.history-dialog nav { overflow: auto; padding: 4px 8px 12px; border-left: 1px solid var(--border); }
+.history-dialog nav h3 { margin: 12px 8px 4px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.history-dialog nav button { display: block; width: 100%; padding: 7px 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.history-dialog nav button:hover { background: var(--muted); }
+.history-dialog nav button[aria-current] { background: var(--selection, var(--muted)); }
+.history-dialog nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.history-dialog nav strong { display: block; font-size: 13px; font-weight: 550; }
+.history-dialog nav span { display: flex; align-items: center; gap: 4px; color: var(--muted-foreground); font-size: 12px; }
+.history-dialog nav [data-by="agent"] span { color: var(--primary); font-weight: 650; }
