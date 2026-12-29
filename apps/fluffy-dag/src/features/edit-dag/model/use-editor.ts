@@ -11,7 +11,7 @@ import { useHistory } from "../../history";
 import {
   showsProgress, alignNodes, applyAgentDocument, documentBinding, sameCanvas, boxOf, distributeNodes, snapToGuides, type Alignment, type Guides,
   emptyRun, visibleRun, onCloseWindow, replyToClose, type CloseWindowRequest, getRunState, onRunState, setRunMode,
-  connectionPort, boundary, changedNodes, collapse, composePrompt, createsCycle, defaultBlockColor, expand, holds, isGhost, lastSerial, renameNode, stackVertically, fromDag, launchDocument, listTemplates, liveDocument, maxNodes, onAgentDocument, openDocument, saveDocument, switchDocument, syncDocument,
+  connectionPort, boundary, changedNodes, collapse, composePrompt, createsCycle, defaultBlockColor, expand, holds, isGhost, lastSerial, renameNode, stackVertically, fromDag, launchDocument, listTemplates, liveDocument, maxNodes, onAgentDocument, openDocument, saveDocument, saveShareCopy, switchDocument, syncDocument,
   starter, starterName, toDag, type Branch, type Dag, type DagEdge, type DagNode, type Kind, type Status,
 } from "../../../entities/dag";
 
@@ -793,6 +793,10 @@ export function useEditor() {
       await drafts.show(opened.path);
     }),
     save: () => void runFileAction(async () => { await saveNow(); }),
+    saveShareCopy: () => void runFileAction(async () => {
+      await syncNow();
+      await saveShareCopy(dag.documentId);
+    }),
     drafts,
   };
 }

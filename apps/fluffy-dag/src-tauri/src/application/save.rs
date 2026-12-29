@@ -9,7 +9,7 @@ pub struct SaveOrigin {
 
 // FileStore atomically replaces the selected directory entry. Resolve aliases of its
 // parent; two different entries (including hard links) can become independent files.
-fn same_destination(left: &Path, right: &Path) -> bool {
+pub fn same_destination(left: &Path, right: &Path) -> bool {
     fn entry(path: &Path) -> Option<std::path::PathBuf> {
         // Canonicalizing an existing ordinary file handles case-only aliases on macOS.
         // Replacing a symlink replaces the link itself, not the file it points to.

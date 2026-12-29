@@ -850,7 +850,7 @@ export function EditorPage() {
       </dialog>
       <DraftDialogs drafts={editor.drafts} />
       <HistoryDialog history={editor.versions} locked={editor.locked || editor.pending}
-        render={(version) => <VersionView version={version} />} restore={editor.restoreVersion} />
+        render={(version) => <VersionView version={version} />} restore={editor.restoreVersion} saveShareCopy={editor.saveShareCopy} />
       <SettingsDialog open={settings} close={() => setSettings(false)} agent={agent} />
     </main>
   );
