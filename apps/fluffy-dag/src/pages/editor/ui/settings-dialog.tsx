@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { AgentModels, type Agent } from "./agent-models";
+import type { Agent } from "@yoophi/workbench-agent-chat";
+import { AgentModels } from "@yoophi/workbench-agent-chat/ui";
 
 /** A native modal dialog: Esc closes it and focus stays inside. */
 export function SettingsDialog({ open, close, agent }: { open: boolean; close: () => void; agent: Agent }) {
