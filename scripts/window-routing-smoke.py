@@ -43,7 +43,7 @@ assert all(window in message for window in ids), message
 windows = json.loads(call("list_windows"))
 assert {w["id"] for w in windows} == set(ids), windows
 for window in windows:
-    assert window["id"] in window["title"] and window["path"] is None and window["nodeCount"] == 1, window
+    assert window["title"] == "제목 없는 문서" and window["path"] is None and window["nodeCount"] == 1, window
     result = json.loads(call("get_dag", {"window": window["id"]}))
     assert result["dag"]["nodes"][0]["title"] == f"plan for {window['id']}", result
 print("Verified concurrent writes, per-window prompts and rejection of ambiguous edits")
@@ -71,7 +71,8 @@ call("fit_view", {"window": "w-999"}, expect_error=True)
 call("set_zoom_mode", {**second, "mode": "fit_view"})
 call("set_zoom_mode", {**second, "mode": "zoomed"}, expect_error=True)
 call("set_title", {**second, "title": "smoke plan"})
-assert any(w["title"] == f"smoke plan · {ids[1]}" for w in json.loads(call("list_windows"))), "title not shown"
+titles = {w["id"]: w["title"] for w in json.loads(call("list_windows"))}
+assert titles == {ids[0]: "제목 없는 문서", ids[1]: "smoke plan"}, titles
 call("focus_window", {"window": "w-999"}, expect_error=True)
 # Neither window has unsaved changes, so both close without asking; on Linux this also quits the app.
 assert json.loads(call("close_all_windows"))["closing"] == ids
