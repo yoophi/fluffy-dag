@@ -1,4 +1,5 @@
 mod document_data;
+pub mod file_history;
 pub mod templates;
 pub use document_data::DocumentData;
 
@@ -52,11 +53,20 @@ impl DagNotifier for TauriNotifier {
 /// YAML is the default because it keeps a multi-line prompt readable as a block instead of one escaped line.
 pub struct FileStore {
     path: PathBuf,
+    history: Option<String>,
 }
 
 impl FileStore {
     pub fn new(path: PathBuf) -> Self {
-        Self { path }
+        Self {
+            path,
+            history: None,
+        }
+    }
+
+    /// The packed history to save with the document.
+    pub fn with_history(self, history: Option<String>) -> Self {
+        Self { history, ..self }
     }
 
     fn is_json(&self) -> bool {
@@ -100,9 +110,16 @@ impl DocumentStore for FileStore {
         let file =
             File::open(&self.path).map_err(|error| format!("Could not open the file: {error}"))?;
         let mut contents = Vec::new();
-        file.take(MAX_DOCUMENT_BYTES + 1)
+        let carries = file_history::carries(&self.path);
+        let limit = MAX_DOCUMENT_BYTES + if carries { file_history::MAX_ENTRY } else { 0 };
+        file.take(limit + 1)
             .read_to_end(&mut contents)
             .map_err(|error| format!("Could not read the file: {error}"))?;
+        if carries {
+            let text = String::from_utf8(contents)
+                .map_err(|error| format!("The file is not a valid DAG document: {error}"))?;
+            contents = file_history::split(text).0.into_bytes();
+        }
         if contents.len() as u64 > MAX_DOCUMENT_BYTES {
             return Err("The document exceeds the 4 MiB file limit.".into());
         }
@@ -135,8 +152,13 @@ impl DocumentStore for FileStore {
                 serde_norway::to_string(&data)
                     .map_err(|error| error.to_string())
                     .and_then(|yaml| {
+                        let yaml = quote_y_keys(&yaml);
+                        let text = match &self.history {
+                            Some(history) => file_history::attach(&yaml, history),
+                            None => yaml,
+                        };
                         writer
-                            .write_all(quote_y_keys(&yaml).as_bytes())
+                            .write_all(text.as_bytes())
                             .map_err(|error| error.to_string())
                     })
             }
@@ -181,6 +203,20 @@ mod tests {
 
     fn parse(json: &str) -> Dag {
         Dag::from(serde_json::from_str::<DocumentData>(json).unwrap())
+    }
+
+    #[test]
+    fn a_saved_history_is_not_part_of_the_document() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("a.fluffydag");
+        let dag = parse(r#"{"nodes":[{"id":"T-1","title":"a","x":0.1,"y":2}],"edges":[]}"#);
+        // more history than the document itself may have
+        let history = "A".repeat(MAX_DOCUMENT_BYTES as usize + 4);
+        let store = FileStore::new(path.clone()).with_history(Some(history.clone()));
+        save_document(&store, &dag).unwrap();
+        assert_eq!(store.read().unwrap(), dag);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(file_history::split(text).1, Some(history));
     }
 
     #[test]

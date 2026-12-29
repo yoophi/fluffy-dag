@@ -6,7 +6,7 @@ pub mod mcp_http;
 use crate::{
     application::{open_document, DocumentStore, DocumentWindows, Prompts, RunState, SaveOrigin},
     domain::Dag,
-    infrastructure::{templates, DocumentData, FileStore},
+    infrastructure::{file_history, templates, DocumentData, FileStore},
 };
 use serde::Serialize;
 use std::{
@@ -109,6 +109,7 @@ pub async fn save_dag(
     windows: tauri::State<'_, Arc<DocumentWindows>>,
     document_id: String,
     fork_id: String,
+    history_id: String,
 ) -> Result<Option<SaveReceipt>, String> {
     let windows = windows.inner().clone();
     let label = window.label().to_owned();
@@ -132,7 +133,18 @@ pub async fn save_dag(
         }
 
         let chosen = document_path(|| dialog.blocking_save_file())?;
-        finish_save(&windows, &label, &document_id, &origin, chosen, &fork_id)
+        let history = chosen
+            .as_deref()
+            .and_then(|path| app.state::<history::History>().packed(&history_id, path));
+        finish_save(
+            &windows,
+            &label,
+            &document_id,
+            &origin,
+            chosen,
+            &fork_id,
+            history,
+        )
     })
     .await
     .map_err(|error| error.to_string())?
@@ -145,9 +157,10 @@ fn finish_save(
     origin: &SaveOrigin,
     chosen: Option<PathBuf>,
     fork_id: &str,
+    history: Option<String>,
 ) -> Result<Option<SaveReceipt>, String> {
     let Some(path) = chosen else { return Ok(None) };
-    let store = FileStore::new(path.clone());
+    let store = FileStore::new(path.clone()).with_history(history);
     let saved = windows.save_selected((label, document_id), origin, &path, fork_id, |dag| {
         store.stage(dag)
     })?;
@@ -300,8 +313,9 @@ mod save_tests {
         let fork = uuid::Uuid::new_v4().to_string();
         live.sync(graph.clone(), Default::default(), None, 0)
             .unwrap();
-        let pick =
-            |origin: &SaveOrigin, path| finish_save(&windows, &window, &id, origin, path, &fork);
+        let pick = |origin: &SaveOrigin, path| {
+            finish_save(&windows, &window, &id, origin, path, &fork, None)
+        };
         let first = live.save_origin();
         assert!(pick(&first, None).unwrap().is_none());
         assert_eq!(

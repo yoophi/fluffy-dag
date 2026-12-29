@@ -6,8 +6,12 @@
 //! shortcut: an untitled document that is closed without unsaved work, or lost in a crash, leaves its
 //! folder behind; clean those up when the History folder grows.
 //!
+//! A file in one of the apps' own formats also carries these versions itself (`file_history.rs`): they are written
+//! with it on every save, and opening it adds the ones this computer does not have.
+//!
 //! shortcut: a copy per app, like `drafts.rs`; both move to a shared package together.
 
+use super::file_history;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -24,6 +28,8 @@ const SESSION: u64 = 5 * 60 * 1000;
 /// The oldest versions go first once a document has more than this.
 const MAX_VERSIONS: usize = 200;
 const MAX_BYTES: u64 = 200 * 1024 * 1024;
+/// The first time that does not fit the 13 digits of a version's name.
+const END_OF_TIME: u64 = 10_000_000_000_000;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -72,8 +78,19 @@ impl Version {
     }
 }
 
+/// A version inside a document file.
+#[derive(Deserialize, Serialize)]
+struct Packed {
+    started: u64,
+    at: u64,
+    by: Author,
+    document: Value,
+}
+
 pub struct History {
     dir: PathBuf,
+    /// Whether a version from a file is a document this app can show.
+    valid: fn(&Value) -> bool,
     lock: Mutex<()>,
 }
 
@@ -97,13 +114,18 @@ fn write(path: &Path, value: &impl Serialize) -> Result<(), String> {
 }
 
 impl History {
-    pub fn new(app: &AppHandle) -> tauri::Result<Self> {
-        Ok(Self::at(super::drafts::data_dir(app)?.join("History")))
+    pub fn new(app: &AppHandle, valid: fn(&Value) -> bool) -> tauri::Result<Self> {
+        let dir = super::drafts::data_dir(app)?.join("History");
+        Ok(Self {
+            valid,
+            ..Self::at(dir)
+        })
     }
 
     fn at(dir: PathBuf) -> Self {
         Self {
             dir,
+            valid: |_| true,
             lock: Mutex::default(),
         }
     }
@@ -148,8 +170,7 @@ impl History {
     ) -> Result<(), String> {
         let _guard = self.lock.lock().unwrap();
         let folder = self.folder(id)?;
-        let mut versions = self.versions(id)?;
-        let last = versions.last().cloned();
+        let last = self.versions(id)?.pop();
         if let (Author::File, Some(last)) = (by, &last) {
             if read::<Value>(&folder.join(&last.name)).is_ok_and(|known| known == *document) {
                 return Ok(());
@@ -168,35 +189,119 @@ impl History {
         write(&folder.join(&version.name), document)?;
         if let Some(old) = continued.filter(|old| old.name != version.name) {
             fs::remove_file(folder.join(&old.name)).map_err(text)?;
-            versions.pop();
         }
-        // the new version itself always stays
+        self.prune(id)
+    }
+
+    /// Removes the oldest versions past the limits; the newest always stays.
+    fn prune(&self, id: &str) -> Result<(), String> {
+        let folder = self.folder(id)?;
+        let versions = self.versions(id)?;
         let size = |name: &str| fs::metadata(folder.join(name)).map_or(0, |file| file.len());
-        let mut bytes =
-            size(&version.name) + versions.iter().map(|old| size(&old.name)).sum::<u64>();
-        let mut count = versions.len() + 1;
-        for old in &versions {
-            if count <= MAX_VERSIONS && bytes <= MAX_BYTES {
+        let mut bytes = versions.iter().map(|old| size(&old.name)).sum::<u64>();
+        for (index, old) in versions.iter().enumerate() {
+            let left = versions.len() - index;
+            if left == 1 || (left <= MAX_VERSIONS && bytes <= MAX_BYTES) {
                 break;
             }
             bytes -= size(&old.name);
-            count -= 1;
             fs::remove_file(folder.join(&old.name)).map_err(text)?;
         }
         Ok(())
     }
 
-    /// The history of the file at `path`, started now if it has none.
+    /// The history of the file at `path`, started now if it has none, with the versions the file carries.
     fn open(&self, path: &str) -> Result<String, String> {
         let _guard = self.lock.lock().unwrap();
         let mut paths = self.paths()?;
-        if let Some(id) = paths.get(path) {
-            return Ok(id.clone());
+        let id = match paths.get(path) {
+            Some(id) => id.clone(),
+            None => {
+                let id = uuid::Uuid::new_v4().to_string();
+                paths.insert(path.to_owned(), id.clone());
+                write(&self.dir.join("paths.json"), &paths)?;
+                id
+            }
+        };
+        // a damaged history must not keep its document from opening
+        if let Err(error) = self.merge(&id, Path::new(path)) {
+            eprintln!("Could not read the history in {path}: {error}");
         }
-        let id = uuid::Uuid::new_v4().to_string();
-        paths.insert(path.to_owned(), id.clone());
-        write(&self.dir.join("paths.json"), &paths)?;
         Ok(id)
+    }
+
+    fn merge(&self, id: &str, path: &Path) -> Result<(), String> {
+        if !file_history::carries(path) || !path.exists() {
+            return Ok(());
+        }
+        let Some(packed) = file_history::split(fs::read_to_string(path).map_err(text)?).1 else {
+            return Ok(());
+        };
+        let folder = self.folder(id)?;
+        for version in file_history::unpack::<Vec<Packed>>(&packed)? {
+            let name = Version::new(version.started, version.at, version.by).name;
+            let file = folder.join(name);
+            let possible = version.started.max(version.at) < END_OF_TIME;
+            if possible && !file.exists() && (self.valid)(&version.document) {
+                write(&file, &version.document)?;
+            }
+        }
+        self.prune(id)
+    }
+
+    /// The versions to save inside the file at `path`, newest kept first when there is too much. None when the
+    /// format has no place for them, or when they cannot be read: the document itself is saved either way.
+    pub fn packed(&self, id: &str, path: &Path) -> Option<String> {
+        if !file_history::carries(path) {
+            return None;
+        }
+        self.pack(id, path).unwrap_or_else(|error| {
+            eprintln!("Saving {} without its history: {error}", path.display());
+            None
+        })
+    }
+
+    fn pack(&self, id: &str, path: &Path) -> Result<Option<String>, String> {
+        let key = path.to_str().ok_or("Unknown path")?;
+        // a file that is about to be replaced keeps its earlier versions, as in `bind`
+        let replaced = match self.paths()?.remove(key) {
+            None if path.exists() => Some(self.open(key)?),
+            known => known,
+        };
+        let _guard = self.lock.lock().unwrap();
+        let mut found = Vec::new();
+        for id in [Some(id), replaced.as_deref().filter(|other| *other != id)]
+            .into_iter()
+            .flatten()
+        {
+            let folder = self.folder(id)?;
+            found.extend(
+                self.versions(id)?
+                    .into_iter()
+                    .map(|v| (folder.join(&v.name), v)),
+            );
+        }
+        found.sort_by_key(|(_, version)| (version.started, version.at));
+        found.dedup_by(|a, b| a.1.name == b.1.name);
+        let mut bytes = 0;
+        let mut versions = Vec::new();
+        for (file, version) in found.into_iter().rev().take(MAX_VERSIONS) {
+            bytes += fs::metadata(&file).map_err(text)?.len();
+            if bytes > file_history::MAX_PACKED {
+                break;
+            }
+            versions.push(Packed {
+                started: version.started,
+                at: version.at,
+                by: version.by,
+                document: read(&file)?,
+            });
+        }
+        if versions.is_empty() {
+            return Ok(None);
+        }
+        versions.reverse();
+        file_history::pack(&versions).map(Some)
     }
 
     /// The document with history `id` was saved or moved to `path`. Returns the history it goes on with:
@@ -395,6 +500,63 @@ mod tests {
             2,
             "a file's history stays"
         );
+    }
+
+    #[test]
+    fn a_file_brings_its_history_to_another_computer() {
+        let (dir, here, id) = history();
+        let save = |history: &History, id: &str, name: &str, document: &str| {
+            let path = dir.path().join(name);
+            let packed = history.packed(id, &path);
+            let text = packed.map_or(document.into(), |packed| {
+                file_history::attach(document, &packed)
+            });
+            fs::write(&path, text).unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        here.record(&id, Author::Me, false, &json!(1), 1).unwrap();
+        here.record(&id, Author::Agent, false, &json!(2), 2)
+            .unwrap();
+        let path = save(&here, &id, "a.fluffydag", "a: 2\n");
+        here.bind(&id, &path).unwrap();
+
+        let mut there = History::at(dir.path().join("There"));
+        there.valid = |document| document != &json!(1);
+        let copy = there.open(&path).unwrap();
+        assert_eq!(authors(&there, &copy), [Author::Agent], "checked first");
+        there.valid = |_| true;
+        there.open(&path).unwrap();
+        assert_eq!(authors(&there, &copy), [Author::Me, Author::Agent]);
+        there.open(&path).unwrap();
+        assert_eq!(
+            authors(&there, &copy).len(),
+            2,
+            "opening again adds nothing"
+        );
+
+        // changed there and saved, then opened here again
+        there
+            .record(&copy, Author::Me, false, &json!(3), 3)
+            .unwrap();
+        save(&there, &copy, "a.fluffydag", "a: 3\n");
+        assert_eq!(here.open(&path).unwrap(), id);
+        assert_eq!(authors(&here, &id).len(), 3);
+
+        // another document saved over the file adds to what is in it, even on a third computer
+        let third = History::at(dir.path().join("Third"));
+        let other = uuid::Uuid::new_v4().to_string();
+        third
+            .record(&other, Author::Me, false, &json!(4), 4)
+            .unwrap();
+        save(&third, &other, "a.fluffydag", "a: 4\n");
+        here.open(&path).unwrap();
+        assert_eq!(authors(&here, &id).len(), 4);
+
+        let plain = save(&here, &id, "a.yaml", "a: 4\n");
+        assert_eq!(fs::read_to_string(plain).unwrap(), "a: 4\n");
+        fs::write(&path, "a: 4\n# fluffy-history 1 damaged\n").unwrap();
+        assert_eq!(here.open(&path).unwrap(), id);
+        assert_eq!(authors(&here, &id).len(), 4);
     }
 
     #[test]

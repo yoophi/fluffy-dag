@@ -11,5 +11,5 @@ export const bindHistory = (id: string, path: string) => invoke<string>("bind_hi
 /** `apart` starts a new version even right after a change by the same author. */
 export const recordHistory = (id: string, by: Author, document: unknown, apart = false) => invoke<void>("record_history", { id, by, document, apart });
 export const listHistory = (id: string) => invoke<Version[]>("list_history", { id });
-export const readHistory = <T>(id: string, name: string) => invoke<T>("read_history", { id, name });
+export const readHistory = (id: string, name: string) => invoke<unknown>("read_history", { id, name });
 export const forgetHistory = (id: string) => invoke<void>("forget_history", { id });

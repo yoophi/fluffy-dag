@@ -447,11 +447,12 @@ export function useEditor() {
 
   async function saveNow() {
     await syncNow();
+    await versions.flush();
     const sourceId = dag.documentId;
     const forkId = crypto.randomUUID();
     incomingEdits.current.beginSwitch(forkId);
     try {
-      const result = await saveDocument(sourceId, forkId);
+      const result = await saveDocument(sourceId, forkId, versions.id());
       if (!result || activeId.current !== sourceId) return false;
       const committed = rootDocument(result.document);
       const disk = result.savedDocument ? rootDocument(result.savedDocument) : committed;

@@ -6,8 +6,8 @@ import type { Author, Version } from "./api";
 
 type Viewing<T> = { version: Version; document: T };
 
-/** Records each change to `document` with its author, and shows earlier versions. */
-export function useHistory<T>(document: T, onError: (cause: unknown) => void) {
+/** Records each change to `document` with its author, and shows earlier versions. `check` throws for a version, maybe from someone else's file, that cannot be shown. */
+export function useHistory<T>(document: T, onError: (cause: unknown) => void, check = (version: unknown) => version as T) {
   const report = useRef(onError);
   report.current = onError;
   const id = useRef("");
@@ -59,7 +59,7 @@ export function useHistory<T>(document: T, onError: (cause: unknown) => void) {
   async function view(version: Version) {
     requested.current = version.name;
     try {
-      const document = await api.readHistory<T>(id.current, version.name);
+      const document = check(await api.readHistory(id.current, version.name));
       if (requested.current === version.name) setViewing({ version, document });
     } catch (cause) {
       report.current(cause);

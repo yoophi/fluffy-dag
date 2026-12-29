@@ -12,8 +12,8 @@ export function launchDocument() {
   return invoke<{ document: Dag; path: string } | null>("launch_dag");
 }
 
-export function saveDocument(documentId: string, forkId: string) {
-  return invoke<(AgentDocument & { path: string; savedDocument?: Dag }) | null>("save_dag", { documentId, forkId });
+export function saveDocument(documentId: string, forkId: string, historyId: string) {
+  return invoke<(AgentDocument & { path: string; savedDocument?: Dag }) | null>("save_dag", { documentId, forkId, historyId });
 }
 
 type AgentDocument = { document: Dag; revision: number };

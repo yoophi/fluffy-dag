@@ -259,7 +259,10 @@ fn main() {
             let windows = Arc::new(DocumentWindows::default());
             app.manage(windows.clone());
             app.manage(Drafts::new(app.handle())?);
-            app.manage(History::new(app.handle())?);
+            app.manage(History::new(app.handle(), |version| {
+                serde_json::from_value::<infrastructure::DocumentData>(version.clone())
+                    .is_ok_and(|data| domain::Dag::from(data).validate().is_ok())
+            })?);
             let router = inbound::mcp_http::router(windows, AppWindows(app.handle().clone()));
 
             // bind here so a busy port fails the launch loudly instead of leaving a dead MCP endpoint
