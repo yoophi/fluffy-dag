@@ -1,6 +1,6 @@
 {
   "name": "fluffy-dag",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "description": "Read and edit plans in the fluffy-dag desktop app. Call get_instructions for the current editor guide.",
   "author": { "name": "yoophi" },
   "mcpServers": "./.mcp.json"
