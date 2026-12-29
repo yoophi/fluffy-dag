@@ -14,6 +14,7 @@ use tauri::{
     AppHandle, Emitter, Listener, Manager, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
+use workbench_desktop_client::AgentWindows;
 
 /// A window is named after its document; agents address it by its id, which the header shows.
 fn document_window_title(title: Option<&str>) -> String {
@@ -249,9 +250,7 @@ fn main() {
                 window
                     .state::<Arc<DocumentWindows>>()
                     .remove(window.label());
-                window
-                    .state::<inbound::agent::Desktop>()
-                    .retire(window.label());
+                window.state::<AgentWindows>().retire(window.label());
                 window.state::<Drafts>().release(window.label());
             }
         })
@@ -277,7 +276,7 @@ fn main() {
                 "http://{}/mcp",
                 listener.local_addr()?
             )));
-            app.manage(inbound::agent::Desktop::new(app.handle())?);
+            app.manage(inbound::agent::agent_windows(app.handle())?);
             // a launch from Finder or `open -a` delivers its files before setup; open those instead of the starter
             let files = std::mem::take(&mut *app.state::<PendingFiles>().0.lock().unwrap());
             if files.is_empty() {
@@ -334,7 +333,7 @@ fn main() {
                 }
             }
             if matches!(_event, tauri::RunEvent::Exit) {
-                tauri::async_runtime::block_on(_app.state::<inbound::agent::Desktop>().shutdown());
+                tauri::async_runtime::block_on(_app.state::<AgentWindows>().shutdown());
             }
             // macOS apps outlive their last window, so close_all_windows leaves the MCP endpoint and menu up
             #[cfg(target_os = "macos")]

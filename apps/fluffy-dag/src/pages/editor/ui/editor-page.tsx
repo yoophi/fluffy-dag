@@ -7,7 +7,7 @@ import { Background, ConnectionMode, type Connection, NodeResizer, type NodeProp
 import "@xyflow/react/dist/style.css";
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
-  AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
+  AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Settings,
 } from "lucide-react";
 import { Group, History, Ungroup, ArrowLeft, ImageDown, Circle, CircleCheck, CirclePlay, Copy, CornerDownRight, Eye, EyeOff, FolderOpen, ListTree, Lock, MessageSquareText, Type, Repeat, LockOpen, GitFork, Minus, Package, PackageOpen, Redo2, Spline, Square, SquareDashed, StickyNote, Undo2, Unlink, Plus, Save, Trash2, Workflow, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +16,7 @@ import { DraftDialogs } from "../../../features/drafts";
 import { HistoryDialog } from "../../../features/history";
 import { useEditor, type DagContent } from "../../../features/edit-dag";
 import { useDocumentAgent } from "../../../features/agent-chat";
-import { AgentBar } from "./agent-bar";
+import { AgentBar } from "@yoophi/workbench-agent-chat/ui";
 import { AgentChat } from "./agent-chat";
 import { NodeLinkButton, NodeLinkField } from "./node-link";
 import { CanvasControls } from "./canvas-controls";
@@ -833,7 +833,11 @@ export function EditorPage() {
         </ResizablePanel>
       </ResizablePanelGroup>
       <StatusBar start={<span>작업 {editor.dag.nodes.filter((node) => !node.kind).length}개</span>}
-        end={<AgentBar agent={agent} openSettings={() => setSettings(true)} />} />
+        end={<AgentBar agent={agent} menuEnd={(close) => (
+          <button type="button" className="agent-menu-settings" onClick={() => { close(); setSettings(true); }}>
+            <Settings size={15} aria-hidden="true" /><span>설정…</span><kbd>⌘,</kbd>
+          </button>
+        )} />} />
       <dialog ref={branchDialog} aria-label="조건 분기 선택" onClose={() => setBranchConnection(null)}>
         <form method="dialog">
           <p>이 연결선을 어느 분기로 사용할까요?</p>

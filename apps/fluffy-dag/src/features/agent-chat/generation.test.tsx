@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
-
-vi.mock("@yoophi/workbench-agent-chat", () => ({ useAgent: vi.fn() }));
-const { useDocumentGeneration } = await import(".");
+import { expect, it } from "vitest";
+import { useGeneration } from "@yoophi/workbench-agent-chat";
 
 it("starts the agent over only when the document changes", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const seen: number[] = [];
-  function Probe({ id }: { id: string | null }) { seen.push(useDocumentGeneration(id)); return null; }
+  function Probe({ id }: { id: string | null }) { seen.push(useGeneration(id)); return null; }
   const root = createRoot(document.createElement("div"));
   act(() => root.render(<Probe id={null} />));
   act(() => root.render(<Probe id="a" />));
