@@ -269,7 +269,8 @@ fn main() {
             let address = std::env::var("FLUFFY_DAG_MCP_ADDR")
                 .or_else(|_| std::env::var("PROMPT_DAG_MCP_ADDR"))
                 .unwrap_or_else(|_| MCP_ADDR.into());
-            let listener = std::net::TcpListener::bind(address)?;
+            let listener =
+                std::net::TcpListener::bind(&inbound::mcp_http::loopback(&address)?[..])?;
             listener.set_nonblocking(true)?;
             app.manage(inbound::agent::McpUrl(format!(
                 "http://{}/mcp",
