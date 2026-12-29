@@ -1,11 +1,14 @@
 //! Inbound adapter: MCP (JSON-RPC over HTTP POST) for coding agents.
 // shortcut: hand-rolled MCP (tools only, no SSE, no sessions); switch to the rmcp crate when resources/prompts/streaming are needed
 
-use std::sync::Arc;
+use std::{
+    net::{IpAddr, SocketAddr, ToSocketAddrs},
+    sync::Arc,
+};
 
 use axum::{
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::{uri::Authority, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::post,
     Json, Router,
@@ -815,9 +818,34 @@ async fn mcp(
     mcp_response(&live, headers, req)
 }
 
+/// The addresses to listen on. Anything but this computer is refused: the server asks for no credentials.
+pub fn loopback(address: &str) -> Result<Vec<SocketAddr>, String> {
+    let found: Vec<_> = address
+        .to_socket_addrs()
+        .map_err(|error| format!("Invalid MCP address {address}: {error}"))?
+        .collect();
+    if found.is_empty() || found.iter().any(|found| !found.ip().is_loopback()) {
+        return Err(format!(
+            "The MCP address must be a loopback address: {address}"
+        ));
+    }
+    Ok(found)
+}
+
+/// Whether the request was sent to this computer by name, not to a domain that was made to point here.
+fn names_loopback(headers: &HeaderMap) -> bool {
+    let host = headers.get("host").and_then(|host| host.to_str().ok());
+    host.and_then(|host| host.parse::<Authority>().ok())
+        .is_some_and(|authority| {
+            let host = authority.host().trim_matches(['[', ']']);
+            host.eq_ignore_ascii_case("localhost")
+                || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+        })
+}
+
 fn mcp_response(live: &WindowTools, headers: HeaderMap, req: Value) -> Response {
     // browsers always send Origin on cross-site POSTs and agents never do: keeps web pages from writing here
-    if headers.contains_key("origin") {
+    if headers.contains_key("origin") || !names_loopback(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let modern = match protocol::is_modern(&headers, &req) {
@@ -1039,10 +1067,56 @@ mod tests {
     }
 
     #[test]
+    fn only_requests_addressed_to_this_computer_are_answered() {
+        let live = server();
+        let status = |host: Option<&str>, origin: Option<&str>| {
+            let mut headers = HeaderMap::new();
+            for (name, value) in [("host", host), ("origin", origin)] {
+                if let Some(value) = value {
+                    headers.insert(name, value.parse().unwrap());
+                }
+            }
+            mcp_response(&live, headers, json!({"id": 1, "method": "tools/list"})).status()
+        };
+        for host in [
+            "127.0.0.1:7438",
+            "localhost:7438",
+            "LOCALHOST",
+            "[::1]:7438",
+        ] {
+            assert_eq!(status(Some(host), None), StatusCode::OK, "{host}");
+        }
+        for host in [
+            "evil.example:7438",
+            "127.0.0.1.evil.example",
+            "192.168.0.2:7438",
+            "",
+        ] {
+            assert_eq!(status(Some(host), None), StatusCode::FORBIDDEN, "{host}");
+        }
+        assert_eq!(status(None, None), StatusCode::FORBIDDEN);
+        assert_eq!(
+            status(Some("localhost:7438"), Some("http://localhost:7438")),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[test]
+    fn the_server_listens_on_loopback_only() {
+        for address in ["127.0.0.1:7439", "[::1]:7439", "localhost:7439"] {
+            assert!(loopback(address).is_ok(), "{address}");
+        }
+        for address in ["0.0.0.0:7439", "[::]:7439", "192.168.0.2:7439", "7439"] {
+            assert!(loopback(address).is_err(), "{address}");
+        }
+    }
+
+    #[test]
     fn modern_http_requests_share_an_endpoint_with_legacy_clients() {
         tauri::async_runtime::block_on(async {
             let live = Arc::new(server());
-            let send = |headers, req| {
+            let send = |mut headers: HeaderMap, req| {
+                headers.insert("host", "127.0.0.1:7438".parse().unwrap());
                 let state = State(live.clone());
                 async move {
                     let res = mcp(state, headers, Json(req)).await;
