@@ -16,6 +16,11 @@ export function saveDocument(documentId: string, forkId: string, historyId: stri
   return invoke<(AgentDocument & { path: string; savedDocument?: Dag }) | null>("save_dag", { documentId, forkId, historyId });
 }
 
+/** Saves another file without the history, folder and agent session. Resolves to false when the user cancels. */
+export function saveShareCopy(documentId: string) {
+  return invoke<boolean>("save_share_copy", { documentId });
+}
+
 type AgentDocument = { document: Dag; revision: number };
 
 /** Restore the latest document, including an intentionally empty DAG set before the window loaded. */

@@ -1,7 +1,7 @@
 mod run;
 mod save;
 pub use run::{RunReport, RunState};
-pub use save::SaveOrigin;
+pub use save::{same_destination, SaveOrigin};
 
 use crate::domain::Dag;
 use std::{
@@ -33,7 +33,6 @@ pub fn open_document(store: &impl DocumentStore) -> Result<Dag, String> {
     Ok(document)
 }
 
-#[cfg(test)]
 pub fn save_document(store: &impl DocumentStore, document: &Dag) -> Result<(), String> {
     document.validate()?;
     store.stage(document)?()

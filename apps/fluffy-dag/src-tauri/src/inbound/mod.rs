@@ -4,7 +4,10 @@ pub mod history;
 pub mod mcp_http;
 
 use crate::{
-    application::{open_document, DocumentStore, DocumentWindows, Prompts, RunState, SaveOrigin},
+    application::{
+        open_document, same_destination, save_document, DocumentStore, DocumentWindows, Prompts,
+        RunState, SaveOrigin,
+    },
     domain::Dag,
     infrastructure::{file_history, templates, DocumentData, FileStore},
 };
@@ -145,6 +148,54 @@ pub async fn save_dag(
             &fork_id,
             history,
         )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Writes a copy to give away: no history, and nothing about this computer or its agent session.
+fn write_share_copy(path: PathBuf, current: Option<&Path>, mut dag: Dag) -> Result<(), String> {
+    if current.is_some_and(|current| same_destination(current, &path)) {
+        return Err("지금 편집 중인 파일입니다. 다른 이름을 고르세요.".into());
+    }
+    dag.workspace = None;
+    // a document of its own, like a fork
+    dag.document_id = None;
+    dag.ensure_document_id();
+    save_document(&FileStore::new(path), &dag)
+}
+
+/// False when the user cancels. The window stays with the file it has open.
+#[tauri::command]
+pub async fn save_share_copy(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    windows: tauri::State<'_, Arc<DocumentWindows>>,
+    document_id: String,
+) -> Result<bool, String> {
+    let (dag, current) =
+        windows.with_target(Some(window.label()), Some(&document_id), |_, live| {
+            Ok(live.read(|state| (state.dag.clone(), state.path.clone())))
+        })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let current = current.as_deref().map(Path::new);
+        let stem = current
+            .and_then(Path::file_stem)
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("Untitled");
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_title("공유용 사본 저장")
+            .add_filter("DAG 문서", &["fluffydag", "yaml", "yml", "json"])
+            .set_file_name(format!("{stem} 사본.fluffydag"));
+        if let Some(directory) = current.and_then(Path::parent) {
+            dialog = dialog.set_directory(directory);
+        }
+        let Some(path) = document_path(|| dialog.blocking_save_file())? else {
+            return Ok(false);
+        };
+        write_share_copy(path, current, dag).map(|()| true)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -292,6 +343,28 @@ mod save_tests {
     impl DagNotifier for Quiet {
         fn replaced(&self, _: &Dag, _: u64) {}
         fn run_changed(&self, _: &RunState) {}
+    }
+
+    #[test]
+    fn a_share_copy_leaves_out_this_computer_and_never_replaces_the_open_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let copy = folder.path().join("copy.fluffydag");
+        let mut dag = Dag::empty();
+        dag.title = Some("Plan".into());
+        dag.ensure_document_id();
+        dag.workspace = Some(Workspace {
+            directory: Some("/Users/someone/secret".into()),
+            agent: Some(AgentKind::Pi),
+            session_id: Some("session".into()),
+        });
+        write_share_copy(copy.clone(), None, dag.clone()).unwrap();
+        let shared = FileStore::new(copy.clone()).read().unwrap();
+        assert_eq!(shared.title, dag.title);
+        assert!(shared.workspace.is_none() && shared.document_id != dag.document_id);
+        let text = std::fs::read_to_string(&copy).unwrap();
+        assert!(!text.contains("fluffy-history"));
+        assert!(write_share_copy(copy.clone(), Some(&copy), dag).is_err());
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), text);
     }
 
     #[test]

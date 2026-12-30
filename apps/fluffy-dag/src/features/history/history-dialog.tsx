@@ -16,6 +16,8 @@ type Props<T> = {
   render: (document: T) => ReactNode;
   /** Puts a version back as the user's own change. */
   restore: (document: T) => void;
+  /** Saves the document as it is now to another file, without its history. */
+  saveShareCopy: () => void;
   locked?: boolean;
 };
 
@@ -23,7 +25,7 @@ export function HistoryDialog<T>(props: Props<T>) {
   return props.history.versions ? createPortal(<Dialog {...props} versions={props.history.versions} />, document.body) : null;
 }
 
-function Dialog<T>({ history, render, restore, locked, versions }: Props<T> & { versions: Version[] }) {
+function Dialog<T>({ history, render, restore, saveShareCopy, locked, versions }: Props<T> & { versions: Version[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   const { viewing } = history;
@@ -63,7 +65,8 @@ function Dialog<T>({ history, render, restore, locked, versions }: Props<T> & { 
         ))}
       </nav>
       <footer>
-        <span>복원해도 지금 내용은 히스토리에 남습니다.</span>
+        <span>문서 파일에는 지운 내용까지 담긴 이 히스토리가 함께 저장됩니다. 남에게 보낼 때는 공유용 사본을 쓰세요.</span>
+        <Button type="button" variant="outline" disabled={locked} onClick={() => { history.close(); saveShareCopy(); }}>공유용 사본 저장…</Button>
         <Button type="button" variant="outline" onClick={history.close}>닫기</Button>
         <Button type="button" disabled={locked || !viewing || viewing.version === versions[0]}
           onClick={() => { history.split(); if (viewing) restore(viewing.document); history.close(); }}>이 버전으로 복원</Button>

@@ -310,6 +310,7 @@ fn main() {
             inbound::open_dag,
             inbound::launch_dag,
             inbound::save_dag,
+            inbound::save_share_copy,
             inbound::save_png,
             inbound::live_dag,
             inbound::sync_dag,
